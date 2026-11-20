@@ -1,0 +1,81 @@
+# Open ICAP District Use License
+
+Version 1.0 — November 20, 2026
+
+Copyright © 2026 Advocate Intelligent Marketing LLC, doing business as Advocate. All rights reserved except as expressly granted below.
+
+## 1. Parties and covered software
+
+The licensor is Advocate Intelligent Marketing LLC, doing business as Advocate ("Advocate"). The software is the Open ICAP application and accompanying original documentation expressly released under this license, including modifications to that software ("Software"). Third-party components are governed by their own licenses as described in section 8.
+
+A "District" is a legally constituted public school district. A school within that district is included in that district's license. Charter operators that are not themselves public school districts, private schools, education service organizations, and other entities require separate written permission for production use.
+
+"District Operations" means the named District's own educational administration and services for its schools and students. Authorized users may include District staff, students, parents or guardians, and contractors acting for that District. It does not include providing the Software as a service to another district or independent organization.
+
+"Production Use" means using the Software in actual District Operations, including processing actual student records. Evaluation with fictional data is not Production Use.
+
+## 2. Public access and evaluation
+
+Subject to these terms, anyone may download, inspect, copy, fork, modify, and evaluate the Software using fictional data. Anyone may redistribute the original or modified Software without a distribution fee if each copy includes these terms and existing notices, identifies material modifications, and grants no broader rights to the original Software than this license provides.
+
+This permission does not authorize Production Use, resale, or providing the Software to others as a hosted or managed service. A public demonstration using fictional data is permitted if it is clearly labeled as an unofficial evaluation and is not offered as an operational school service. Rights independently supplied by a repository platform's applicable terms remain unaffected.
+
+## 3. Free District production license
+
+After an authorized representative accepts this license for an identified District through Advocate's registration process or an equivalent written acceptance acknowledged by Advocate, that District receives a nonexclusive, worldwide, royalty-free license to install, run, copy, back up, and modify the Software solely for its District Operations.
+
+The license covers that District's schools and does not impose a per-student software fee. The District pays its own infrastructure, identity, email, AI, and other provider costs. No hosted subscription from Advocate is required for self-hosting.
+
+The District may deploy multiple installations in infrastructure it controls, including its own cloud account. Ordinary infrastructure services such as compute, database, networking, and storage are permitted. District contractors may install and maintain the Software solely on the District's behalf, under its direction and control, with access limited to their authorized duties. This contractor permission does not authorize an independent Open ICAP hosting offering.
+
+Acceptance must identify the District and the representative's name, role, and work email verified online or validated through the written registration process. The representative must have authority to accept for the District and complete any District approvals required before acceptance. Checking a box does not create authority that the representative otherwise lacks.
+
+The registration receipt identifies the District, acceptance date, license version, and covered Software release or releases. A valid receipt does not require routine online validation or renewal. An outage of Advocate's registration service does not terminate an existing compliant license.
+
+## 4. Hosting and commercial restrictions
+
+Except for Advocate or a party separately authorized in writing by Advocate, no recipient may offer the Software or a modified version as a hosted, managed, white-label, subscription, or service-bureau product for another district or organization. This restriction applies whether access is charged for or provided free of charge.
+
+Districts may not pool a license to operate a service for other districts. Each District requires its own acceptance and license. A contractor's permission to support one District does not permit hosting a shared service for multiple customers.
+
+Advocate reserves its rights to provide paid hosting, support, and other commercial services and to grant separate commercial licenses. No rights to independently created third-party software are claimed by these terms.
+
+## 5. Modifications and ownership
+
+Advocate and its licensors retain their rights in the original Software. Recipients retain any copyright they hold in their own original modifications, subject to the restrictions that apply to the underlying Software. Modifying or renaming the Software does not remove these restrictions.
+
+This license does not require Districts to publish their internal modifications. Submitting a contribution does not assign its ownership to Advocate or automatically authorize proprietary use of that contribution. Contributions intended for inclusion require separately published contribution terms.
+
+## 6. District data and operations
+
+Districts retain their rights in their data. This license grants Advocate no access to District student records, evidence, databases, credentials, or internal systems.
+
+Districts are responsible for their self-hosted infrastructure, authorized access, backups and restoration, retention, lawful processing, and local educational decisions. The Software does not itself certify legal compliance or establish a lawful basis for processing or disclosing student information.
+
+Registration sends only the disclosed business contact and acceptance information to Advocate. It does not authorize ongoing installation telemetry. Hosted processing, support access, or other services require separate applicable agreements; accepting this license alone does not authorize transfer of student data to Advocate.
+
+## 7. Notices and names
+
+Recipients must retain copyright, license, and third-party notices and clearly identify modified distributions. No right to use Advocate's names, logos, or marks to imply sponsorship or official hosting status is granted. Truthful references identifying the Software's origin are permitted.
+
+## 8. Third-party components
+
+Third-party software, models, fonts, and other materials retain their own licenses. Their licenses control their components, and nothing in this license restricts rights those licenses independently grant. Recipients must preserve and comply with applicable third-party notices and obligations. Recipients remain responsible for complying with applicable third-party license obligations.
+
+## 9. Warranty and liability
+
+To the extent permitted by applicable law, the Software is provided as is and as available, without warranties, express or implied, including warranties of merchantability, fitness for a particular purpose, noninfringement, accuracy, security, or uninterrupted availability.
+
+To the extent permitted by applicable law, Advocate and the Software's contributors are not liable for damages arising from the Software or its use, including loss of data, service interruption, or lost profits. No exclusion applies where applicable law prohibits that exclusion. A separately signed agreement may expressly provide different warranties, support commitments, or liability terms for its covered services.
+
+## 10. Duration and breach
+
+A compliant District's rights to releases covered by its receipt continue without a subscription or renewal fee. Advocate may end those rights for a material breach that remains uncured 30 days after written notice identifying the breach. No new license version automatically changes previously accepted terms; additional acceptance is required for new terms.
+
+Upon termination, the recipient must stop the uses no longer authorized. Termination does not transfer ownership of District data, authorize Advocate to access or delete that data, or remove legal preservation obligations. For up to 90 days after termination, the District may use its existing installation solely to retrieve, export, preserve, or delete its own records as legally appropriate, without adding students or conducting ordinary planning operations. Independently granted third-party rights survive according to their own terms.
+
+## 11. Scope of agreement
+
+These terms govern permissions to use the Software. They do not require payment for self-hosting, procure a hosted service, create an automatic renewal, require a District indemnity, or waive a public entity's statutory rights or immunities. This license does not require compulsory arbitration or select a governing jurisdiction.
+
+Changes require a new identified license version and acceptance where that version is to govern. A receipt and an archived copy of the accepted terms should remain available to both parties.

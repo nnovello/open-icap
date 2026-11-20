@@ -1,0 +1,34 @@
+{
+  "name": "open-icap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node scripts/build.mjs && node scripts/dev.mjs",
+    "check": "node --check src/worker.mjs && node --check src/security.mjs && node --check public/app.mjs && node --check public/display-privacy.mjs && node --check public/model.mjs && node --check public/entry-guidance.mjs && node --check public/guided-entry.mjs && node --check src/ai.mjs && node --check src/reminders.mjs && node --check public/reminder-policy.mjs && node --check public/account.mjs && node --check public/ai-policy.mjs && node --check public/ai-assistance.mjs && node --check public/ai-search.mjs && node --check public/search-context.mjs && node --check safe-ai/worker.mjs && node --check safe-ai/runtime.mjs && node --check src/evidence.mjs && node --check public/evidence-policy.mjs && node --check public/evidence-ui.mjs && node --check src/staff.mjs && node --check public/staff-panel.mjs && node --check public/join.mjs",
+    "deploy": "node scripts/build.mjs && npx wrangler deploy"
+  },
+  "dependencies": {
+    "heic-to": "1.6.7",
+    "pdfjs-dist": "6.5.438"
+  },
+  "license": "LicenseRef-Advocate-ICAP-District-Use-1.0",
+  "files": [
+    "LICENSE",
+    "license-metadata.json",
+    "src",
+    "public",
+    "drizzle",
+    "safe-ai",
+    "scripts",
+    "docs",
+    "AGENTS.md",
+    "wrangler.jsonc",
+    "README.md"
+  ]
+}

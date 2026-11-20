@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Colorado ICAP · Research & product decisions</title
+  ><link rel="icon" type="image/svg+xml" href="/brand-mark.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    body {
+      font: 16px/1.65 system-ui;
+      color: var(--ink);
+      background: var(--bg);
+      margin: 0;
+    }
+    main {
+      max-width: 1040px;
+      margin: 50px auto;
+      background: white;
+      padding: 56px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    h1 {
+      font-size: 40px;
+      line-height: 1.15;
+      letter-spacing: -1.5px;
+    }
+    h2 {
+      margin-top: 48px;
+      font-size: 25px;
+    }
+    h3 {
+      margin-top: 30px;
+    }
+    a {
+      color: var(--primary);
+    }
+    small,
+    .muted {
+      color: var(--muted);
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px;
+    }
+    td,
+    th {
+      text-align: left;
+      vertical-align: top;
+      padding: 13px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      background: var(--surface-soft);
+    }
+    .note {
+      padding: 20px;
+      background: var(--surface-soft);
+      border-left: 3px solid var(--gold);
+    }
+    li {
+      margin: 8px 0;
+    }
+    @media (max-width: 700px) {
+      main {
+        margin: 0;
+        padding: 22px;
+      }
+      table {
+        display: block;
+        overflow: auto;
+      }
+    }
+    @media print {
+      body {
+        background: white;
+      }
+      main {
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      h2,
+      h3 {
+        break-after: avoid;
+      }
+      tr {
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <main>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Open ICAP<span class="brand-dot">.</span></a>
+    <p class="tiny"><a href="/demo">Open the demo workspace</a></p>
+    <p class="muted">RESEARCH BRIEF · NOVEMBER 18, 2026</p>
+    <h1>Make readiness visible.<br />Make the evidence explainable.</h1>
+    <p>
+      Colorado ICAP compliance and administrator workflows, researched before
+      implementation. Research audience: district administrators, school
+      leaders, counselors and teachers. Only school and district administrators
+      sign in to this build. Staff owners can be recorded without accounts.
+      Students and families participate in planning and can receive
+      staff-prepared documents.
+    </p>
+    <div class="note">
+      <strong>Product conclusion.</strong> Build a staff workspace that connects
+      each evidence decision to its authority, applicability, school year and
+      reviewer. Keep portfolio coverage, graduation demonstrations and support
+      delivery distinct. A completion percentage is a local management measure,
+      never a state certification.
+    </div>
+    <h2>1. Authority, currency and interpretation</h2>
+    <p>
+      The
+      <a
+        href="https://www.sos.state.co.us/CCR/DisplayRule.do?action=ruleinfo&amp;agencyID=109&amp;deptID=4&amp;ruleId=3065&amp;seriesNum=1+CCR+301-81"
+        >Secretary of State rule index</a
+      >
+      identifies January 14, 2025 as the current effective version of 1 CCR
+      301-81. The supplied four-page rule was read in full and its history
+      matches that date. CDE's
+      <a href="https://ed.cde.state.co.us/postsecondary/icap/icap-rules"
+        >rules page</a
+      >
+      links to the official index, a crosswalk and a document explicitly labeled
+      as a draft model approach. The older five-page rule at ruleVersionId=5124
+      is archived material and is not the implementation baseline.
+    </p>
+    <p>
+      Law, rule, implementation guidance and local procedures need separate
+      labels. The 2025 rule permits a district to use CDE's model or develop its
+      own approach (§4.1). Historical grade checklists and the eight quality
+      indicators are useful instructional references; they are not a newly
+      mandated statewide grade-by-grade checklist. The local District View
+      spreadsheet-style PDF was reviewed as an example of reporting, not as a
+      list of legal requirements.
+    </p>
+    <h2>2. State-rule crosswalk for a staff system</h2>
+    <p>
+      The following paraphrases the supplied current rule, pp. 2–4. Each
+      implemented requirement carries its citation and applicability. Grade
+      deadlines and evidence review standards in the application are
+      illustrative district choices.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Authority</th>
+          <th>What the record needs to establish</th>
+          <th>Staff workflow / acceptance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>§3.01(1)</td>
+          <td>
+            Career exploration, written postsecondary/workforce goal, yearly
+            benchmarks, interest surveys and anticipated study.
+          </td>
+          <td>
+            Review a goal and dated exploration evidence; retain annual goal
+            changes and benchmark outcomes.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.01(2)–(4)</td>
+          <td>
+            Coursework, academic progress, remediation/credit recovery,
+            concurrent enrollment, arts participation and grades, and
+            intentional course sequencing.
+          </td>
+          <td>
+            Link SIS or paper evidence with a custodian and date. A four-year
+            plan alone does not establish every academic element.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.01(5), (11)</td>
+          <td>
+            Relevant assessments; where district-administered placement
+            assessments identify risk, an intervention plan and progress with
+            the student/family.
+          </td>
+          <td>
+            Record applicability and assessed need. Do not mark missing optional
+            tests as universal failures; do not let an intervention become a
+            generic completion toggle.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.01(6)</td>
+          <td>
+            Contextual/service-learning plans and experiences, where applicable.
+          </td>
+          <td>
+            Permit a reasoned not-applicable decision, independent of whether a
+            work-based course is submitted for funding.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.01(7)–(8)</td>
+          <td>
+            College or alternative applications and resume as
+            prepared/submitted, and postsecondary study progression.
+          </td>
+          <td>
+            Track preparation stage and pathway. Military, training and
+            apprenticeship routes must remain usable.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.01(9)–(10)</td>
+          <td>
+            Financial aid progress and understanding of postsecondary financial
+            consequences, plus other PWR evidence.
+          </td>
+          <td>
+            Store milestones and staff-reviewed evidence, without collecting tax
+            returns, SSNs, aid credentials or financial account numbers.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.01(12)</td>
+          <td>
+            Assistance exploring registered apprenticeship programs with student
+            and parent/guardian.
+          </td>
+          <td>
+            Record exploration and participation; distinguish exploration from
+            verified registration or enrollment.
+          </td>
+        </tr>
+        <tr>
+          <td>§2.6; §3.2; §3.02(1)</td>
+          <td>
+            A portfolio may span paper and multiple systems; communicate access
+            in writing; make it accessible and transferable.
+          </td>
+          <td>
+            Evidence location/custodian index, written access instructions, and
+            reviewed transfer exports. A metadata export cannot replace the
+            actual evidence held elsewhere.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.3–§3.5</td>
+          <td>
+            FERPA protection; financial-aid awareness for students and parents
+            and help when requested; start by ninth grade.
+          </td>
+          <td>
+            Log awareness date, participant and requested help. Earlier grades
+            are an optional district expansion. Annual review remains a dated
+            staff workflow, informed by
+            <a
+              href="https://ed.cde.state.co.us/cdesped/resources/secondary-transition-special-education-services-for-youth-ages-15-21"
+              >CDE's current transition guidance</a
+            >.
+          </td>
+        </tr>
+        <tr>
+          <td>§3.6</td>
+          <td>
+            For work-based learning funding support: name, term, created/updated date,
+            opportunity pursued and connection to postsecondary goals.
+          </td>
+          <td>
+            Structured term record and evidence packet; do not imply this alone
+            establishes funding eligibility.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>Related statutory duties</h3>
+    <p>
+      The
+      <a href="https://olls.info/crs/crs2025-title-22.htm"
+        >2025 Title 22 compilation</a
+      >, §22-32-109(1)(oo)(III), specifies written parent/guardian information
+      and student explanation about concurrent enrollment, career pathways,
+      teaching careers, military opportunities and financial aid, with requested
+      concurrent-enrollment planning assistance. A separate source-mapped
+      component tracks that evidence. Verify the applicable district or
+      institute-charter provisions when configuring local procedures.
+      <a href="https://www.leg.colorado.gov/bills/HB26-1357"
+        >HB26-1357 was signed June 4, 2026</a
+      >
+      and phases out TREP; use current teaching-pathway notices rather than
+      copying obsolete program language. The signed-file download could not be
+      retrieved in this review, so its detailed transition provisions are not
+      encoded as an automatic check.
+    </p>
+    <h3>Work-based learning: use the current audit year</h3>
+    <p>
+      The
+      <a
+        href="https://ed.cde.state.co.us/fs/resource-manager/view/fb62c9d2-7f35-42b8-b4d8-ce15c67150ff"
+        >2026–27 Student October Count Audit Resource Guide</a
+      >, PDF p. 37, repeats the five ICAP documentation fields and separately
+      requires a course catalog, student schedule and supporting funding
+      documentation. It also states that the guide must be read as a whole. The
+      application's work-based learning record checks the ICAP fields only. Course quality,
+      instructional time, enrollment, attendance and the complete audit
+      submission remain separate responsibilities. CDE's
+      <a href="https://ed.cde.state.co.us/cdefinance/auditunit/pupil-count"
+        >pupil-count page</a
+      >
+      links to the applicable guide and advises secure PII transfer.
+    </p>
+    <h3>Effective-dated change: 2027–28 financial-aid practice</h3>
+    <p>
+      <a href="https://leg.colorado.gov/bills/hb25-1192">Enacted HB25-1192</a>
+      adds, starting in 2027–28, graduation-year exposure to federal aid
+      eligibility tools and net-price calculators and practice completing FAFSA
+      or CASFA. It permits affirmative decline by the student or parent/guardian
+      or a staff determination of infeasibility. This is practice, not a
+      requirement to submit a real aid application. Track exposure, practice or
+      a documented exception separately. The application effective-dates this
+      component to grade 12 portfolios from 2027–28 onward; it is excluded from
+      2026–27 coverage. The act's financial-literacy course provision is
+      separate from the ICAP practice workflow.
+    </p>
+    <h3>Guided-entry prompts and illustrative examples</h3>
+    <p>
+      Checked November 18, 2026. The application's field hints, questions and
+      draft formats are authored adaptations, not official CDE responses.
+      Goal and yearly-benchmark prompts draw on
+      <a href="https://ed.cde.state.co.us/postsecondary/icap/icap-rules">CDE's ICAP rules</a>
+      §3.01(1); record-location hints reflect the distributed portfolio in §2.6;
+      work-based learning questions reflect §3.6. Each evidence rationale also
+      uses the checks and authority already mapped to that component above.
+    </p>
+    <p>
+      Support and progress questions draw on the
+      <a href="https://ed.cde.state.co.us/postsecondary/icap">current CDE ICAP model</a>.
+      Student-perspective, conversation and next-step prompts draw on
+      <a href="https://ed.cde.state.co.us/postsecondary/icap/icap-background/pwrplaybookmeaningfulcareerconversations">CDE's Meaningful Career Conversations background resource</a>.
+      Optional exploration activities also draw on CDE's prior
+      <a href="https://www.cde.state.co.us/postsecondary/scopesequenceobjectives">Scope and Sequence possible objectives</a>.
+      The older document is used for activity ideas, not its superseded rule numbering.
+    </p>
+    <p>
+      Examples describe possible wording or records; they do not establish that
+      a student completed an activity or that a component does not apply.
+      Drafts use only staff-entered answers, require explicit insertion and
+      remain editable before saving. Student statements are not generated.
+      The drafting feature runs entirely in browser memory without an LLM or
+      external inference service. It does not change review statuses or
+      determine compliance, readiness or graduation eligibility.
+    </p>
+    <h2>3. Recommendations from CDE's current model</h2>
+    <p>
+      The
+      <a href="https://ed.cde.state.co.us/postsecondary/icap"
+        >current CDE ICAP model</a
+      >
+      and
+      <a href="https://ed.cde.state.co.us/postsecondary/icap/faq">FAQ</a>
+      describe universal, targeted and intensive support, readiness evidence and
+      continuous improvement. K–12 participation is encouraged; the stated
+      required grade span is 9–12. These sources support monitoring access and
+      scaling services, rather than treating ICAP as a one-time assignment.
+    </p>
+    <p>
+      The supplied 2026 model document was reviewed, including its four domains,
+      opportunity tables, system reflection and example measures. The product
+      interpretation is to record domain-specific support, owner, rationale and
+      review date. A student's tier is an educator decision and is not inferred
+      from a percentage, disability, low grades or missing evidence. Keep
+      universal opportunities available across tiers. Program goals and examples
+      in the model do not establish statewide numerical targets.
+    </p>
+    <p>
+      <a href="https://ed.cde.state.co.us/postsecondary/graduationguidelines"
+        >Graduation Guidelines</a
+      >
+      call for at least one demonstration in Reading, Writing and Communicating
+      and one in Mathematics under locally adopted options. Store the selected
+      option, source, date and local review; show these beside ICAP portfolio
+      coverage, without treating one as proof of the other. Do not hard-code
+      assessment cut scores from an old PDF. CDE's current secondary-transition
+      guidance calls for coordinating ICAP and IEP transition planning; a shared
+      artifact does not certify IEP compliance. The application avoids
+      disability records and clinical notes.
+    </p>
+    <h3>Expandable ICAP guide and Colorado government supplementary resources</h3>
+    <p>
+      Checked November 20, 2026. The four workflow expansions in
+      <code>guide-details.mjs</code> are application-authored planning steps and
+      optional examples. They use the existing ICAP model and rule interpretation
+      above, without adding assignments or changing applicability or review decisions.
+      The supplementary collection links only to Colorado government .gov pages;
+      the guide’s existing CDE authority citations remain separate.
+    </p>
+    <ul>
+      <li><a href="https://www.mycoloradojourney.gov/">My Colorado Journey</a>: career and education exploration to support a student conversation, not automatic pathway selection.</li>
+      <li><a href="https://highered.colorado.gov/admissions-eligibility">CDHE admissions eligibility</a>: college entry guidance, kept separate from local high school graduation demonstrations.</li>
+      <li><a href="https://fafsa.highered.colorado.gov/concurrent-and-dual-enrollment">CDHE concurrent and dual enrollment</a>: a program overview for course-planning conversations. The guide directs staff to confirm current local offerings rather than reproducing older program or funding details.</li>
+      <li><a href="https://apprenticeship.colorado.gov/career-seekers/apprenticeship-for-students-youth">Apprenticeship Colorado students and youth</a> and <a href="https://apprenticeship.colorado.gov/partners/apprenticeship-for-school-districts">school district guidance</a>: pathway exploration and staff partnerships. No promise of placement, eligibility or WBL funding is made.</li>
+      <li><a href="https://highered.colorado.gov/financial-aid-for-students">CDHE financial aid for students</a> and <a href="https://highered.colorado.gov/casfa-eligibility">current CASFA eligibility guidance</a>: paying-for-education conversations and professional referral. Eligibility is not inferred from student identity; the guide does not reproduce sensitive application fields.</li>
+      <li><a href="https://leg.colorado.gov/bills/hb25-1192">Colorado General Assembly HB25-1192</a>: the enacted-law summary confirms the 2027–28 start, graduation-year practice, tool exposure and decline/infeasibility exceptions. Practice is distinguished from application submission.</li>
+      <li><a href="https://highered.colorado.gov/students-with-disabilities">CDHE higher education disability services</a>: postsecondary supports and institutional contacts, without suggesting that ICAP substitutes for an IEP or determines accommodations.</li>
+      <li><a href="https://coag.gov/resources/data-protection-laws/">Colorado Attorney General data protection guidance</a>: general identifying-information safeguards, labeled separately from education-specific records-access and retention procedures.</li>
+    </ul>
+    <p>
+      All ten destinations were opened during research. Descriptions summarize the
+      resource’s purpose; time-sensitive benefit amounts, application deadlines,
+      test scores and program availability are not copied into the guide.
+      Links open only on user navigation, with no-referrer protection and fixed
+      URLs containing no student information. Expansions use native details and
+      summary controls and require no external service.
+    </p>
+    <h2>4. Competitor review: administrator and teacher workflows only</h2>
+    <p>
+      These findings are based on public first-party material, not access to a
+      licensed administrator tenant. “Not established” means the public material
+      reviewed did not demonstrate the capability; it does not mean the vendor
+      lacks it. No pricing, product ranking or compliance certification is
+      inferred.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>System</th>
+          <th>Verified public evidence</th>
+          <th>Implication and validation questions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>SchooLinks</strong></td>
+          <td>
+            The
+            <a href="https://www.schoolinks.com/state/colorado"
+              >Colorado page</a
+            >
+            describes ICAP indicators, course planning and local PWR/KRI
+            monitoring. Its
+            <a
+              href="https://www.schoolinks.com/resource/reimagine-your-icap-process-watch-the-recorded-webinar-for-colorado-school-districts"
+              >Colorado webinar description</a
+            >
+            emphasizes centralized records and reporting. The
+            <a href="https://www.schoolinks.com/why-schoolinks"
+              >staff overview</a
+            >
+            describes caseloads against state, district and custom graduation
+            requirements.
+          </td>
+          <td>
+            Strong benchmark for district visibility and unified planning. Ask
+            for the precise 2025 rule crosswalk, 2027–28 exception handling,
+            evidence-level review provenance, work-based learning audit-year fields and teacher
+            scope enforcement. The public pages do not establish all of these.
+          </td>
+        </tr>
+        <tr>
+          <td><strong>Naviance</strong></td>
+          <td>
+            <a
+              href="https://ps.powerschool-docs.com/naviance/latest/track-success-planner-2-0"
+              >Success Planner 2.0 documentation</a
+            >
+            describes task/status updates, assigned-student exports and change
+            history.
+            <a
+              href="https://ps.powerschool-docs.com/naviance/latest/use-reports-3-0"
+              >Reporting documentation</a
+            >
+            supports filters, selected columns, CSV and saved/shared reports.
+            <a
+              href="https://ps.powerschool-docs.com/naviance/latest/manage-user-roles-and-permissions"
+              >Roles documentation</a
+            >
+            separates school and district capabilities.
+            <a
+              href="https://ps.powerschool-docs.com/naviance/latest/feature-enhancements-2026"
+              >2026 enhancements</a
+            >
+            mention state-aligned templates.
+          </td>
+          <td>
+            Benchmark task orchestration, reusable reports and role permissions.
+            Public documentation reviewed does not prove Colorado-specific
+            template coverage.
+            <a
+              href="https://ps.powerschool-docs.com/naviance/latest/track-login"
+              >Login-report documentation</a
+            >
+            warns district task reports cover district tasks, not school tasks:
+            explicitly test denominator and school-task rollup behavior in
+            procurement.
+          </td>
+        </tr>
+        <tr>
+          <td><strong>MaiaLearning</strong></td>
+          <td>
+            The
+            <a href="https://www.maialearning.com/states/colorado"
+              >Colorado product page</a
+            >
+            states support for ICAP, annual updates, academic plans, work-based learning,
+            credits, credentials and Graduation Guidelines. It describes
+            counselor task templates, assignments to students/grades/districts,
+            private/shared notes, reports and outcomes.
+          </td>
+          <td>
+            Benchmark a concise staff workflow and consolidated records. Ask how
+            Colorado requirements are versioned, how review decisions differ
+            from task completion, how teacher access is limited and how full
+            portfolios transfer. The page describes alignment, not an
+            independent determination of legal compliance.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>Positioning inference:</strong> reporting and task management are
+      established expectations. The application should stand out through
+      transparent evidence decisions, applicability, future effective dates and
+      a work queue tied to responsible staff. Student college search,
+      personality assessments, student AI, application submission portals and
+      student/family accounts are outside this build.
+    </p>
+    <h2>5. Student privacy: obligations translated into architecture</h2>
+    <p class="note">
+      Compliance depends on the school's policies, contracts, actual deployment,
+      access administration and operating practices. Cloudflare encryption and
+      an access screen do not by themselves make a system FERPA- or
+      Colorado-compliant. This research provides a design and implementation
+      baseline, not a legal certification.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Source / obligation</th>
+          <th>Design response</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <a
+              href="https://studentprivacy.ed.gov/faq/i-want-use-online-tool-or-application-part-my-course-however-i-am-worried-it-violation-ferpa"
+              >FERPA school-official guidance</a
+            >
+            and <a href="https://studentprivacy.ed.gov/ferpa">34 CFR Part 99</a>
+          </td>
+          <td>
+            Determine the lawful disclosure basis. For the school-official
+            exception, support school control, educational purpose and
+            legitimate educational interest. Signed, verified identity maps to
+            an active district membership; educators see assigned students only,
+            school admins their school, and district admins their district.
+            Request-supplied role, email or tenant identifiers confer no access.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <a href="https://studentprivacy.ed.gov/legal-basics"
+              >FERPA rights</a
+            >
+            and
+            <a
+              href="https://studentprivacy.ed.gov/faq/how-long-does-educational-agency-or-institution-have-comply-request-view-records"
+              >access timing</a
+            >
+          </td>
+          <td>
+            Staff track identity verification, appropriate rights-holder,
+            access/correction request, reasonable response deadline within 45
+            days, decision and delivery. Rights can transfer at 18 or
+            postsecondary attendance. Do not destroy records under a pending
+            inspection request. “Staff-only” notes are not automatically exempt
+            from access rights.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <a
+              href="https://ed.cde.state.co.us/dataprivacyandsecurity/school-service-provider-obligations"
+              >Colorado contract-provider obligations</a
+            >
+          </td>
+          <td>
+            Document collected data and purpose; prohibit sale, advertising,
+            unrelated profiles and reuse. Require security, subcontractor
+            obligations and district-directed destruction terms. Track
+            termination and destruction, including copies. Provider and school
+            obligations depend on the actual service and contract, even if users
+            are adults.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <a
+              href="https://ed.cde.state.co.us/dataprivacyandsecurity/lep-obligations"
+              >Colorado local-provider obligations</a
+            >
+          </td>
+          <td>
+            Maintain district transparency materials, approved service/contract
+            inventory, parent complaint route and governance owner. A settings
+            page cannot substitute for notices, agreements or school procedures.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <a href="https://coag.gov/resources/data-protection-laws/"
+              >Colorado AG data-security and breach guidance</a
+            >
+          </td>
+          <td>
+            Reasonable safeguards and incident response with immediate internal
+            escalation. Assess applicable notice obligations, including
+            Colorado's 30-day outside limit and AG notice threshold. Contract
+            notification to the district should allow it to meet its duties; do
+            not delay until a vendor investigation finishes.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <a
+              href="https://studentprivacy.ed.gov/faq/what-protection-pupil-rights-amendment-ppra"
+              >PPRA</a
+            >;
+            <a
+              href="https://search.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions"
+              >FTC COPPA guidance</a
+            >
+          </td>
+          <td>
+            No student accounts, embedded third-party surveys, tracking pixels
+            or child-directed collection. Adult operation does not erase
+            education-record protections. Review PPRA/consent and COPPA
+            applicability before adding child-facing tools, protected-topic
+            surveys or direct collection from children. Avoid eliciting
+            protected-topic or family financial details in generic notes.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>Cloudflare deployment choices</h3>
+    <ul>
+      <li>
+        <strong>Workers + D1:</strong> application data uses a private binding,
+        prepared SQL, district/school/assignment checks and optimistic
+        concurrency. Separate production, test and demo data and credentials.
+        Use a separate D1 database per district for a higher-isolation
+        production option; tenant columns and checks are still required.
+      </li>
+      <li>
+        <strong>Identity:</strong> Cloudflare Access with the district IdP and
+        MFA. Validate signature, issuer, audience and expiry of the
+        <a
+          href="https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/"
+          >Access application JWT</a
+        >
+        at the Worker. Require explicit database membership; deny by default and
+        disable alternate unprotected origins.
+      </li>
+      <li>
+        <strong>Location and encryption:</strong>
+        <a href="https://developers.cloudflare.com/d1/reference/data-security/"
+          >D1 encrypts stored data and network transfers</a
+        >
+        using Cloudflare-managed keys.
+        <a
+          href="https://developers.cloudflare.com/d1/configuration/data-location/"
+          >Location hints are not jurisdiction guarantees</a
+        >. The
+        <a
+          href="https://developers.cloudflare.com/changelog/post/2026-10-02-us-jurisdiction/"
+          >US jurisdiction announced October 2, 2026</a
+        >
+        is a relevant creation-time choice; separately review Worker processing,
+        logs, support access and subprocessors. US residency is an architectural
+        preference here, not an asserted universal FERPA requirement.
+      </li>
+      <li>
+        <strong>Minimization:</strong> retain school IDs, goals, evidence
+        metadata, review decisions and support records. Exclude SSNs, tax
+        documents, aid passwords, clinical notes, full IEPs and unnecessary
+        birth dates. Link to approved system custodians instead of duplicating
+        documents. No analytics SDK, advertising or model training.
+      </li>
+      <li>
+        <strong>Exports:</strong> single-student, approved purpose and
+        recipient, recorded disclosure basis, staff review and secure delivery
+        outside the app. No public portfolio URLs. Audit reads, changes and
+        exports; internal security events and FERPA disclosure records serve
+        different purposes.
+      </li>
+      <li>
+        <strong>Retention:</strong> district-approved schedules by record type,
+        legal/access holds and verified deletion of active data, exports and
+        backups as applicable. D1 recovery windows must be documented; reapply
+        deletion tombstones after restore. No universal “delete after five
+        years” rule is invented.
+      </li>
+      <li>
+        <strong>Files:</strong> the application stores references, not
+        attachments. If files are added, use private R2 behind the same
+        authorization, download checks, malware scanning, size/type restrictions
+        and lifecycle policies. Do not use a public bucket.
+      </li>
+    </ul>
+    <h2>6. Application scope and release boundary</h2>
+    <p>
+      Implemented demonstration: school/grade/owner filtering, evidence coverage
+      with clear denominators, prioritized review work, student portfolio and
+      source mapping, reasoned review decisions, annual review, manually
+      assigned support tier, structured work-based learning documentation, report export,
+      graduation-demonstration records, student summaries, full-record review
+      exports, privacy-request tracking, retention holds, controlled deletion
+      and event history. All example people, schools and dates are fictional.
+    </p>
+    <p>
+      Included server implementation: Cloudflare Worker API, D1 migration,
+      cryptographic Access-token verification, assignment authorization,
+      transactional writes/audit, same-origin mutation checks, security headers,
+      versioned year rollover and security-focused tests. The hosting model is
+      monthly pricing per licensed student, with server-enforced seats, Stripe
+      checkout and signature-verified subscription events. Operator access is a
+      revocable server secret until school identity is connected. The separately
+      hosted interactive demo uses memory only and never connects to production
+      D1. Browser refresh resets demo edits.
+    </p>
+    <p>
+      Before real student records: execute school/provider agreements, approve
+      the data inventory and retention schedule, provision Access/IdP/MFA and
+      memberships, set D1 jurisdiction, configure logs/backups/restore and
+      incident procedures, implement and validate the remaining governance
+      workflows, and conduct independent authorization and operational review.
+      The application does not send messages, submit state reports, award a
+      graduation credential or certify funding eligibility. Research should be
+      rechecked when state guidance or the school year changes.
+    </p>
+  </main>
+</html>

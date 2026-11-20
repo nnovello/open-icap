@@ -1,0 +1,8 @@
+Edited using built-in ImageGen with transparent_background=true.
+Reference: the original fictional district logo.
+
+Edit the attached fictional Front Range Demo School District logo.
+Use case: logo-brand.
+Preserve the recognizable mountain ridge, open book, winding pathway, rising sun, and both exact text lines: "FRONT RANGE" and "DEMO SCHOOL DISTRICT".
+Convert the entire design to solid pure black (#000000) ink on a genuinely transparent alpha background. All negative spaces, including snowcaps and the pathway, must be transparent cutouts. No white fills, colored pixels, gray fills, glow, shadows, gradients, or background rectangle. Antialiasing may use alpha transparency.
+Frame the COMPLETE logo and BOTH complete text lines within the canvas, with generous clear transparent margins on all four sides (at least 8% of the canvas). No clipped letters or shapes. Keep all text exactly spelled, make the secondary line bold and readable at sidebar size. Maintain a compact stacked lockup for a narrow navigation sidebar. Deliver one finished transparent PNG logo.

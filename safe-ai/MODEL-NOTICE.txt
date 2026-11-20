@@ -1,0 +1,8 @@
+SmolLM2-135M-Instruct, an Apache License 2.0 model by Hugging Face.
+Original: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+Q4_K_M quantization by bartowski:
+https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF
+Revision: 09816acd5d99df7be770d85ea30822623dab342c
+SHA256: 2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d
+The quantized weights are included unmodified. License: /licenses/LICENSE-model.txt
+llama.cpp runtime: https://github.com/ggml-org/llama.cpp (MIT).

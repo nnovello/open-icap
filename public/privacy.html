@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Privacy & data use · Open ICAP</title
+  ><link rel="icon" type="image/svg+xml" href="/brand-mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  <main class="doc-page">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Open ICAP<span class="brand-dot">.</span></a>
+    <p class="eyebrow" style="margin-top: 30px">PRIVACY BY PURPOSE</p>
+    <h1>School records stay under school control.</h1>
+    <p>
+      Open ICAP supports school-administered career and academic planning.
+      School administrators manage records; students and families do not create
+      accounts here. The public demo contains fictional records, stored only in
+      browser memory.
+    </p>
+    <h2>What the application records</h2>
+    <p>
+      Student name and school identifier; school, grade and staff owner;
+      postsecondary goals and annual planning; evidence references, dates and
+      reviews; uploaded evidence files and their student, requirement, year, uploader, date and file metadata; support and work-based learning records; privacy-request and
+      disclosure records. Avoid Social Security numbers, tax documents,
+      financial-aid credentials, clinical information, full IEPs and information
+      unrelated to planning.
+    </p>
+    <h2>Who can access school records</h2>
+    <p>
+      Authenticated administrators with active district membership. District
+      administrators are scoped to their district; school administrators to
+      their school. The school determines legitimate educational interest and
+      any lawful disclosure basis. Operator access uses a separately configured,
+      revocable key until school identity is connected; there is no built-in
+      password.
+    </p>
+    <h2>Uses and service providers</h2>
+    <p>
+      Records serve the school's planning and documentation purposes. The
+      application contains no advertising, analytics SDKs or AI-training
+      integration. Managed deployments use Cloudflare Workers and D1. If hosting
+      checkout is configured, Stripe processes district billing and
+      licensed-student quantities; student records are not sent to Stripe.
+    </p>
+    <h2>Uploaded evidence documents</h2>
+    <p>PDFs and supported images are stored privately in the district's Cloudflare D1 database with their student, optional requirement, academic year, uploader and upload date. Every upload, list, preview and download checks the signed-in administrator's district and school scope on the server. District-scoped database keys and relationships keep evidence separate even when districts use the same student identifiers. No public sharing links are created. Existing files remain available for authorized retrieval after subscription expiry, and approved student deletion includes evidence files while respecting retention holds.</p>
+    <p>PDF and HEIC previews are prepared inside the browser using self-hosted decoders. Files, filenames and natural-language assignment instructions are never sent to external AI services. Assignment uses the scoped roster and requirement names inside ICAP, with staff selection when a match is ambiguous. Uploading evidence does not mark a milestone complete. Downloaded copies must be handled through the school's approved secure process.</p>
+    <h2>District AI controls</h2>
+    <p>No AI is the default. It removes AI assistance and blocks inference while preserving manual planning, authored guidance, template drafts, reviews and exports. District administrators can change this policy in the account control panel; changes are recorded in the activity history.</p>
+    <p>Full AI power requires explicit district authorization. ICAP scans search queries locally and sends OpenAI only app-defined topics, authored guidance and aggregate counts for search explanations and optional planning questions. Original questions, student names, IDs, school details, individual records, written answers and staff notes never go to the external provider. Student-specific facts are retrieved and displayed within ICAP. The provider receives the server connection's network metadata. The application requests no provider storage of completions; provider retention and processing terms still apply.</p>
+    <p>Safe AI uses a small open-source model in a private Cloudflare container with internet access disabled and no external-provider fallback. Cloudflare remains the infrastructure processor. Search sends your question and bounded matching records from your authorized school or district scope to that private service. Planning-question suggestions send only a static feature type. Search questions and answers are not persisted by the app. If an AI service is unavailable or unconfigured, local search, authored guidance, manual entry and template helpers remain available.</p>
+    <p>AI prompts are advisory. They cannot change records, determine evidence status or make student decisions. Staff must review any generated text. Switching modes blocks new requests and discards results produced under the prior policy; it cannot recall a request already sent.</p>
+    <h2>Access, correction and student summaries</h2>
+    <p>
+      Contact the school's records or privacy administrator to request
+      inspection or correction. Schools must verify identity and the appropriate
+      rights-holder. FERPA generally requires access within a reasonable time,
+      no more than 45 days. Rights can transfer to an eligible student. A
+      planning summary excludes staff evidence notes; this does not remove any
+      underlying rights to inspect education records.
+    </p>
+    <h2>Retention, security and transfers</h2>
+    <p>
+      The school sets retention and holds; pending inspection requests must be
+      protected from destruction. Database and backup disposal, recovery
+      windows, vendor agreements and incident response must be configured for
+      the actual deployment. Document exports are prepared by authorized staff,
+      who must use approved secure delivery. A transfer index is not the
+      evidence itself.
+    </p>
+    <h2>Deployment-specific notices</h2>
+    <p>
+      Before collecting real records, the hosting operator must publish its
+      legal identity, privacy contact, contract and subprocessor terms,
+      applicable retention schedule, incident contact and complaint procedures.
+      This page describes the application's data design. It is not a signed
+      school agreement or a claim of legal certification.
+    </p>
+    <p>
+      <a href="/research.html">Read the legal and state-source research </a> ·
+      <a href="/deployment.html">Deployment and operating guide </a>
+    </p>
+  </main>
+</html>

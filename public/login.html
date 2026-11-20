@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Log in · Open ICAP</title>
+    <link rel="icon" type="image/svg+xml" href="/brand-mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/site.mjs"></script>
+  </head>
+  <body class="login-page">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Open ICAP<span class="brand-dot">.</span></a>
+    <main class="login-card">
+      <p class="eyebrow">SCHOOL TEAMS, CONNECTED</p>
+      <h1>Welcome to Open ICAP.</h1>
+      <p class="muted">
+        Explore a sample district, or log in to your workspace.
+      </p>
+      <a class="btn primary wide try-it-login" href="/demo">Try It</a>
+      <p class="tiny muted demo-description">
+        Open a fictional district with 100 students. No school login required.
+      </p>
+      <div class="login-divider"><span>Log in to your workspace</span></div>
+      <a class="btn wide" href="/auth/sso" id="sso-link"
+        >Continue with school account
+      </a>
+      <p class="tiny muted" id="sso-note">
+        School identity is configured by your hosting administrator. Microsoft
+        integration can connect here later.
+      </p>
+      <details class="bootstrap-login">
+        <summary>Administrator access</summary>
+        <p class="tiny muted">
+          Temporary, revocable access for the configured administrator. Your
+          hosting operator provides the key; no default password exists.
+        </p>
+        <form id="login-form">
+          <label
+            >Administrator access key<input
+              name="token"
+              type="password"
+              required
+              minlength="32"
+              autocomplete="off" /></label
+          ><button class="btn primary wide">Log in as administrator</button>
+          <p id="login-error" role="alert"></p>
+        </form>
+      </details>
+      <a href="/privacy.html" class="tiny muted">Privacy & data use</a>
+    </main>
+    <p class="login-footer">Administrator & invited staff accounts · Colorado ICAP</p>
+  </body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Deployment · Open ICAP</title
+  ><link rel="icon" type="image/svg+xml" href="/brand-mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  <main class="doc-page">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Open ICAP<span class="brand-dot">.</span></a>
+    <p class="eyebrow" style="margin-top: 30px">CLOUDFLARE WORKERS + D1</p>
+    <h1>Deploy under your school's control.</h1>
+    <p>
+      <strong>Self-hosted software is FREE: $0 software fee.</strong> Your school
+      pays its own infrastructure costs. Open ICAP is being prepared for an
+      source-available release under its <a href="/license">District Use License</a>. Register your public school district and import its signed receipt before production use.
+    </p>
+    <p>
+      The repository contains a dependency-free Worker build, a D1 migration,
+      security tests and local SQLite development. Cloudflare and the school identity provider are configured by the district operator. No production secrets are
+      included in source.
+    </p>
+    <h2>Local development</h2>
+    <pre>
+npm test
+npm run dev</pre
+    >
+    <p>
+      The local server listens on loopback at port 8787. Read the generated
+      <code>.dev-access-key</code> file and use Operator access key on the login
+      page. Local records persist in <code>.local-dev.sqlite</code>. Both files
+      are ignored by Git. The fictional-data demo is available at
+      <code>/demo</code>.
+    </p>
+    <h2>Production database and identity</h2>
+    <p>
+      Create a D1 database with the intended jurisdiction, set its ID in
+      <code>wrangler.jsonc</code> and apply all migrations in <code>drizzle/</code> through Wrangler migrations.
+      Provision the district, school and administrator membership with the
+      documented SQL in the repository. The app denies access until identity,
+      membership and database are configured.
+    </p>
+    <p>
+      For school sign-in, put the app behind Cloudflare Access, connect the
+      district IdP, require MFA and configure
+      <code>ACCESS_TEAM_DOMAIN</code> and <code>ACCESS_AUD</code>. Membership
+      subjects use the verified issuer and subject. Microsoft can be connected
+      through this identity boundary later.
+    </p>
+    <h2>Temporary operator access</h2>
+    <p>
+      Set a randomly generated token of at least 48 characters as the
+      <code>BOOTSTRAP_TOKEN</code> secret, configure
+      <code>BOOTSTRAP_MEMBERSHIP_ID</code> and explicitly set
+      <code>ENABLE_BOOTSTRAP=true</code>. Sessions last 30 minutes and require
+      active membership. Rotating the token invalidates existing operator
+      sessions. Disable this mode after school identity is available. Never put
+      the token in source, a URL or browser JavaScript.
+    </p>
+    <h2>Register the district license</h2>
+    <p>Read the <a href="/license">District Use License</a>. Obtain a signed district receipt from Advocate and import it at <a href="/license-setup">District license setup</a> after provisioning named administrator access. Apply every migration through <code>0006_district_license.sql</code>. Production requires <code>DISTRICT_LICENSE_MODE=required</code>, the receipt’s <code>DISTRICT_LICENSE_REGISTRATION_ID</code>, and <code>DISTRICT_LICENSE_JURISDICTION</code>. Your own cloud account is permitted; a hosted subscription and Stripe configuration are not required.</p>
+    <p>Verification happens locally. Retain the receipt and accepted license with your deployment records. There are no routine licensing network calls. Account setup and scoped record retrieval remain available while a receipt is missing.</p>
+    <h2>Before using real education records</h2>
+    <p>
+      Complete district/vendor agreements and a deployment-specific notice. Set
+      school access, service purpose, retention/holds, secure export delivery,
+      backups and tested restore/deletion procedures. Disable public Worker
+      preview origins, protect the custom domain, limit Cloudflare account
+      access and establish incident response. Perform an independent
+      access-control and operational review. Code checks are not a legal
+      compliance certification.
+    </p>
+    <p>
+      <a href="/research.html">Research and source crosswalk </a> ·
+      <a href="/demo">Explore the fictional-data workspace </a>
+    </p>
+  </main>
+</html>

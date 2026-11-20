@@ -1,0 +1,12 @@
+Generated using the built-in ImageGen tool with transparent_background=true.
+
+Use case: logo-brand.
+Asset type: default logo image in the narrow sidebar of a school administration demo app.
+Primary request: create an original, clearly fictitious logo for Front Range Demo School District, a fictional Colorado school district.
+Subject: a distinctive simple mountain ridge emerging from an open book, conveying learning and future pathways.
+Style: polished flat vector-like educational identity, restrained and welcoming, crisp bold forms, very legible at small sizes.
+Composition: a compact stacked lockup, mountain/book symbol above the wordmark; use the canvas efficiently with modest clear space, no oversized margins.
+Text (verbatim): "FRONT RANGE" on the main line, "DEMO SCHOOL DISTRICT" below in smaller but readable sans-serif type.
+Colors: updated to solid black on a transparent background at the user's request.
+Background: genuinely transparent alpha, no white rectangle.
+Constraints: original fictional identity, no real school seals, no established trademarks, no mockup, no photograph, no effects or gradients, no watermark. Deliver one finished logo.

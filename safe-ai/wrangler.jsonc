@@ -1,0 +1,16 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "open-icap-safe-ai",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-19",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "containers": [{
+    "class_name": "SafeAI",
+    "scheduling_policy": "durable_object",
+    "images": { "base": { "dockerfile": "./Dockerfile" } }
+  }],
+  "durable_objects": { "bindings": [{ "name": "SAFE_AI_CONTAINER", "class_name": "SafeAI" }] },
+  "exports": { "SafeAI": { "type": "durable-object", "storage": "sqlite" } }
+}
