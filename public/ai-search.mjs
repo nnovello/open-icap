@@ -10,12 +10,12 @@ const searchModePaths = {
   safe: 'M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7z M9 12l2 2 4-4',
   none: 'M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7z M8 8l8 8',
 };
-export function aiSearchMarkup(policy, query = "", personalInfoVisible = true, files = []) {
+export function aiSearchMarkup(policy, query = "", personalInfoVisible = true, files = [], privacyControl = "") {
   const mode = AI_MODES[policy.mode] ? policy.mode : "none";
   const configured = mode === "none" || policy.available?.[mode];
   const label = `${AI_MODES[mode].label}${configured ? "" : " · setup required"}`;
-  const detail = mode === "full" ? "PII stays in ICAP. Only app-defined topics and aggregate counts reach OpenAI." :
-    mode === "safe" ? "Private model in your deployment. No internet access or external AI fallback." : "Local records and guidance search. No model runs.";
+  const detail = mode === "full" ? "Names and real IDs stay in ICAP. AI sees requirement statuses under temporary student labels; uploaded evidence is excluded." :
+    mode === "safe" ? "Names and real IDs stay in ICAP. The private model sees requirement statuses under temporary student labels, never uploaded evidence. No internet access." : "Local records and guidance search. No model runs.";
   return `<div class="workspace-search" data-workspace-search>
     <form class="workspace-search-form" role="search" aria-label="Search the ICAP workspace" autocomplete="off">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
@@ -27,11 +27,11 @@ export function aiSearchMarkup(policy, query = "", personalInfoVisible = true, f
     </form>
     <div class="workspace-attachments" ${files.length && personalInfoVisible ? "" : "hidden"}>${personalInfoVisible ? files.map((file, index) => `<span>${escapeSearch(file.name)} · ${evidenceSize(file.size)}<button type="button" data-remove-attachment="${index}" aria-label="Remove ${escapeSearch(file.name)}">×</button></span>`).join("") : ""}</div>
     <span class="workspace-drop-hint">Drop evidence files here</span>
-    <button type="button" class="search-mode search-mode-${mode}${configured ? "" : " needs-setup"}" data-page="account" data-section="ai-settings-title" aria-label="${escapeSearch(label)}. ${escapeSearch(detail)} Open AI mode settings.">
+    <div class="workspace-search-controls"><button type="button" class="search-mode search-mode-${mode}${configured ? "" : " needs-setup"}" data-page="account" data-section="ai-settings-title" aria-label="${escapeSearch(label)}. ${escapeSearch(detail)} Open AI mode settings.">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${searchModePaths[mode]}"/></svg>
       <span class="search-mode-label">${mode === "full" ? "Full AI" : mode === "safe" ? "Safe AI" : "No AI"}</span>
       <span class="search-mode-tooltip" role="tooltip"><strong>${escapeSearch(label)}</strong>${escapeSearch(detail)}</span>
-    </button>
+    </button>${privacyControl}</div>
     <section id="workspace-search-results" class="workspace-search-results" aria-label="Workspace search results" hidden></section>
   </div>`;
 }
@@ -42,6 +42,14 @@ export function displaySearchResult(result, visible = false, alias = (_student, 
     facts: result.individual ? "Matching portfolios found. Use the eye button to reveal student details in these results." : result.facts,
     matches: result.matches.map((student, index) => ({ ...student, name: alias(student, index) })),
   };
+}
+
+// Resolve model labels only after inference, inside the authorized UI. The
+// mapping is never part of a model prompt, and names render as plain text.
+export function restoreStudentAliases(answer, aliases, students, visible) {
+  if (!visible) return answer;
+  const names = new Map((aliases || []).filter((entry) => /^Student \d{3,}$/.test(entry.label)).map((entry) => [entry.label.toLowerCase(), students.find((student) => student.id === entry.id)?.name]));
+  return answer.replace(/\bStudent \d{3,}\b/gi, (label) => names.get(label.toLowerCase()) || label);
 }
 
 export function mountAISearch(container, { policy, getPolicy, students, request, demo = false, paid = true, onQuery, displayResult = displaySearchResult, canExplain = () => true, files = [], onFiles = () => {}, onEvidence = async () => {}, initialDetailsVisible = false }) {
@@ -76,10 +84,10 @@ export function mountAISearch(container, { policy, getPolicy, students, request,
     updateFiles();
   };
   const show = (html) => { panel.innerHTML = html; panel.hidden = false; input.setAttribute("aria-expanded", "true"); };
-  const note = demo ? "Fictional-data demo · no model runs or data is sent." : policy.mode === "full" ?
-    "Full AI · PII stays in ICAP. OpenAI receives app-defined topics and aggregate counts only." : policy.mode === "safe" ?
-    "Safe AI · your question and matching records stay in the private inference service." : "No AI · results come from local records and authored guidance.";
-  const heading = () => `<div class="search-results-head"><strong>${policy.mode === "none" ? "Search your workspace" : "Ask your workspace"}</strong><div class="search-results-controls"><span class="privacy-toggle search-privacy-toggle"><button type="button" class="search-results-privacy" data-search-privacy aria-pressed="${detailsVisible}" aria-label="${detailsVisible ? "Hide" : "Reveal"} student details in search results" aria-describedby="privacy-tip-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0 ${detailsVisible ? "M3 3l18 18" : ""}"/></svg><span>${detailsVisible ? "Hide details" : "Show details"}</span></button><span class="privacy-tooltip" id="privacy-tip-search" role="tooltip">Click to ${detailsVisible ? "hide" : "reveal"} full student names and other student personal information in these search results.</span></span><button type="button" class="icon-button" data-search-close aria-label="Close search results">×</button></div></div><p class="search-privacy">${escapeSearch(note)}</p>`;
+  const note = demo ? "Fictional-data demo · configured AI uses the original roster; session edits stay local." : policy.mode === "full" ?
+    "Full AI · identifying details stay in ICAP. OpenAI sees requirement statuses under temporary student labels, never uploaded evidence." : policy.mode === "safe" ?
+    "Safe AI · identifying details stay in ICAP. The private model sees requirement statuses under temporary student labels, never uploaded evidence." : "No AI · results come from local records and authored guidance.";
+  const heading = () => `<div class="search-results-head"><strong>${policy.mode === "none" ? "Search your workspace" : "Ask your workspace"}</strong><div class="search-results-controls"><span class="privacy-toggle search-privacy-toggle"><button type="button" class="search-results-privacy" data-search-privacy aria-pressed="${detailsVisible}" aria-label="${detailsVisible ? "Hide" : "Reveal"} student details in search results" aria-describedby="privacy-tip-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0 ${detailsVisible ? "M3 3l18 18" : ""}"/></svg><span>${detailsVisible ? "Hide details" : "Show details"}</span></button><span class="privacy-tooltip" id="privacy-tip-search" role="tooltip">Click to ${detailsVisible ? "hide" : "reveal"} full student names and other student personal information in these search results. Student identity data is encrypted.</span></span><button type="button" class="icon-button" data-search-close aria-label="Close search results">×</button></div></div><p class="search-privacy">${escapeSearch(note)}</p>`;
   const hints = () => show(`${heading()}<p class="search-hint">Try a question</p><div class="search-examples">${["How many students are tier 3?", "What are the ICAP requirements?", "Which annual reviews are missing?"].map((text) => `<button type="button" data-search-example="${escapeSearch(text)}">${escapeSearch(text)}</button>`).join("")}</div>`);
   const resultsMarkup = (rawResult) => { const result = displayResult(rawResult, detailsVisible); return `${heading()}<div class="search-facts"><span class="eyebrow">FROM YOUR WORKSPACE</span><p>${escapeSearch(result.facts)}</p></div>
     <div class="search-ai-output" role="status" aria-live="polite"></div>
@@ -180,8 +188,8 @@ export function mountAISearch(container, { policy, getPolicy, students, request,
     show(resultsMarkup(lastResult));
     const output = panel.querySelector(".search-ai-output");
     if (answerText && detailsVisible) {
-      const title = container.ownerDocument.createElement("strong"); title.textContent = "AI explanation · review before use";
-      const text = container.ownerDocument.createElement("p"); text.textContent = answerText;
+      const title = container.ownerDocument.createElement("strong"); title.textContent = demo ? "Live AI · original fictional roster · review before use" : "AI explanation · review before use";
+      const text = container.ownerDocument.createElement("p"); text.textContent = restoreStudentAliases(answerText, lastResult.aliases, students(), detailsVisible);
       output.append(title, text);
     } else output.textContent = message;
   };
@@ -210,13 +218,12 @@ export function mountAISearch(container, { policy, getPolicy, students, request,
       message = "Local results shown. Reveal details and search again to add an AI explanation."; renderResults(); return;
     }
     if (!paid) { output.textContent = "AI search requires an active account. Local records remain available."; return; }
-    if (demo) { output.textContent = "Demo search uses fictional records and authored guidance. In a configured account, the selected AI model adds an explanation."; return; }
     pending = new AbortController();
     output.textContent = "Preparing an AI explanation…";
     try {
       const result = await request({ query, version: policy.version }, pending.signal);
       if (signal.aborted || id !== serial || getPolicy().version !== policy.version || getPolicy().mode !== policy.mode) return;
-      lastResult = result; answerText = result.answer; message = "";
+      lastResult = demo ? { ...local, aliases: result.aliases } : result; answerText = result.answer; message = "";
       renderResults();
     } catch (error) {
       if (!signal.aborted && id === serial) output.textContent = error.message;

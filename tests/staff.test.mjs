@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import worker, { validateStudent } from '../src/worker.mjs';
+import { validateStudent } from '../src/worker.mjs';
+const { default: worker } = await import(process.env.ICAP_TEST_STAFF_BUNDLE || '../src/worker.mjs');
 import { hash, now } from '../src/security.mjs';
 import { D1Adapter } from './d1-adapter.mjs';
 import { emptyStudent } from '../public/model.mjs';
@@ -76,6 +77,8 @@ test('staff invitations create named accounts only for the invited verified iden
 
 test('invitation expiry, duplicates, revocation, failures, school scope and CSRF cannot grant access', async () => {
   const { sql, call, env } = await setup('school_admin'); const original = globalThis.fetch; const secrets = [];
+  // This scenario deliberately retries one recipient to exercise delivery failure.
+  env.INVITATION_RECIPIENT_LIMIT = '10';
   const claims = { iss: 'https://district.cloudflareaccess.com', sub: 'invited', email: invitation.email };
   globalThis.fetch = async (url, options) => { secrets.push(JSON.parse(options.body).text.match(/\/join#([a-f0-9]{64})/)[1]); return Response.json({ id: 'email' }); };
   try {
@@ -167,6 +170,22 @@ test('support-only assignees can update and reassign their own item but cannot a
   const handoff = await update({ ...latest, supports: latest.supports.map((p) => p.id === 'mine' ? { ...p, owner: 'Other Owner' } : p) }, 2); assert.equal(handoff.status, 200, await handoff.clone().text()); assert.equal((await handoff.json()).removedId, 'plan');
 });
 
+test('only staff with portfolio editing permission can approve tier reviews', async () => {
+  const { sql, seed, staff } = await setup(); const call = await staff();
+  const assigned = seed('assigned-tier', 'a', 'School A', 'Staff One');
+  const supportOnly = seed('support-tier', 'a', 'School A', 'Other Owner', [support('mine', 'Staff One')]);
+  const review = (student, change = true) => call('/api/students/' + student.id, { method: 'PUT', body: { student: change ? { ...student, tier: 2, tierReason: 'Additional advising', tierStudentInput: 'Student requested help', tierReview: '2026-12-15' } : student, version: 1, action: 'Support tier reviewed' } });
+  assert.equal((await review(supportOnly)).status, 403);
+  assert.equal((await review(supportOnly, false)).status, 403);
+  sql.exec("UPDATE staff_access SET can_edit=0 WHERE membership_id='c'");
+  assert.equal((await review(assigned)).status, 403);
+  sql.exec("UPDATE staff_access SET can_edit=1 WHERE membership_id='c'");
+  const response = await review(assigned);
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json()).student.tierReviewedBy, 'Staff One');
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM audit_events WHERE action LIKE 'Support tier reviewed:%'").get().n, 1);
+});
+
 test('permission edits and account revocation enforce versions, tenant scope and transactional audits', async () => {
   const { sql, call, staff, seed } = await setup(); const staffCall = await staff(); seed('plan', 'a', 'School A', 'Staff One');
   const path = '/api/account/staff/c', edit = (body) => call(path, { method: 'PUT', body });
@@ -190,6 +209,321 @@ test('staff UI escapes account data and audit events; nonadministrators never se
   const html = staffPanel(staff, [{ created_at: '2026-11-20 12:00:00', actor: '<admin>', action: '<settings>' }]);
   assert.ok(!html.includes('<staff>')); assert.ok(!html.includes('<admin>')); assert.match(html, /&lt;settings&gt;/); assert.match(html, /Edit assigned records/); assert.match(html, /Settings audit log/);
   assert.equal(staffPanel({ canManage: false }), '');
+  const demo = staffPanel(staff, [], true);
+  assert.match(demo, /Create Try It invitation/);
+  assert.match(demo, /send it using your own email app/);
+  assert.match(html, /paced to prevent spam/);
   const record = { owner: 'Other', supports: [support('a', 'Staff One')], version: 1 };
   assert.doesNotThrow(() => checkStaffUpdate({ role: 'staff', owner_name: 'Staff One', can_edit: 1, can_reassign: 1 }, record, { supports: [{ ...record.supports[0], progress: 'Done' }], owner: 'Other', version: 1 }));
+});
+
+test('District Admins grant and remove School Admin rights; live sessions immediately use the new scope', async () => {
+  const { sql, call, staff, seed } = await setup();
+  const educator = await staff();
+  seed('assigned', 'a', 'School A', 'Staff One');
+  seed('unassigned', 'a', 'School A', 'Other');
+  seed('other-school', 'a', 'School A2', 'Staff One');
+  seed('assigned', 'b', 'School B', 'Staff One');
+  const path = '/api/account/staff/c';
+  const settings = { active: true, canEdit: false, canReassign: false, role: 'school_admin', version: 1 };
+  assert.equal((await educator(path, { method: 'PUT', body: settings })).status, 403);
+  assert.equal((await call(path, { method: 'PUT', body: settings })).status, 200);
+  let view = await (await educator('/api/bootstrap')).json();
+  assert.equal(view.session.role, 'school_admin');
+  assert.equal(view.account.staff.canManageAdmins, false);
+  assert.deepEqual((await (await educator('/api/students')).json()).students.map((s) => s.id).sort(), ['assigned', 'unassigned']);
+  assert.equal((await educator('/api/students/other-school/evidence')).status, 404);
+  assert.equal((await educator('/api/students/assigned/evidence')).status, 200);
+  assert.equal((await educator('/api/account', { method: 'PUT', body: {} })).status, 403);
+  assert.equal((await educator(path, { method: 'PUT', body: { ...settings, role: 'staff', version: 2 } })).status, 403);
+  assert.equal((await call(path, { method: 'PUT', body: settings })).status, 409);
+  assert.equal((await call(path, { method: 'PUT', body: { ...settings, role: 'staff', version: 2 } })).status, 200);
+  view = await (await educator('/api/bootstrap')).json();
+  assert.equal(view.session.role, 'staff');
+  assert.equal(view.session.canEdit, false);
+  assert.equal(view.account.staff.canManage, false);
+  assert.deepEqual((await (await educator('/api/students')).json()).students.map((s) => s.id), ['assigned']);
+  assert.equal((await educator('/api/students/unassigned/evidence')).status, 404);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM audit_events WHERE action LIKE 'Staff access changed:%role %'").get().n, 2);
+});
+
+test('School Admins manage Educators in their school but cannot change existing administrator roles', async () => {
+  const { sql, call, staff } = await setup('school_admin');
+  await staff();
+  const settings = { active: false, canEdit: false, canReassign: false, role: 'staff', version: 1 };
+  assert.equal((await call('/api/account/staff/c', { method: 'PUT', body: settings })).status, 200);
+  assert.equal((await call('/api/account/staff/c', { method: 'PUT', body: { ...settings, role: 'school_admin', version: 2 } })).status, 403);
+  sql.exec("INSERT INTO memberships(id,tenant_id,subject,name,role,school_id) VALUES('d','a','second-admin','School admin','school_admin','a1'),('e','a','other-school','Other school admin','school_admin','a2'),('f','b','other-district','Other district admin','school_admin','b1');");
+  assert.equal((await call('/api/account/staff/d', { method: 'PUT', body: settings })).status, 403);
+  assert.equal((await call('/api/account/staff/e', { method: 'PUT', body: settings })).status, 404);
+  assert.equal((await call('/api/account/staff/f', { method: 'PUT', body: settings })).status, 404);
+  assert.equal((await call('/api/account/staff/invitations', { method: 'POST', body: { ...invitation, role: 'district_admin' } })).status, 400);
+  const account = await (await call('/api/account')).json();
+  assert.equal(account.staff.canManageAdmins, false);
+  assert.deepEqual(account.staff.members.map((m) => m.id).sort(), ['admin', 'c', 'd']);
+  assert.ok(!staffPanel(account.staff).includes('data-staff-member="d"'));
+  assert.equal(account.staff.canInviteAdmins, true);
+  assert.ok(staffPanel(account.staff).includes('<option value="school_admin"'));
+});
+
+test('School Admin invitations preserve their server-selected role and other School Admins cannot revoke them', async () => {
+  const { sql, env, call, seed } = await setup();
+  const original = globalThis.fetch;
+  let secret;
+  globalThis.fetch = async (url, options) => {
+    secret = JSON.parse(options.body).text.match(/\/join#([a-f0-9]{64})/)[1];
+    return Response.json({ id: 'email' });
+  };
+  try {
+    seed('all-school', 'a', 'School A', 'Other Owner');
+    seed('other-school', 'a', 'School A2', 'Other Owner');
+    const send = await call('/api/account/staff/invitations', { method: 'POST', body: { ...invitation, role: 'school_admin', canEdit: false, canReassign: false } });
+    assert.equal(send.status, 201);
+    const account = (await send.json()).account;
+    assert.equal(account.staff.invitations[0].role, 'school_admin');
+    await acceptStaffInvite(env.DB, { iss: 'issuer', sub: 'new-admin', email: invitation.email }, secret);
+    const member = sql.prepare("SELECT id FROM memberships WHERE subject='issuer|new-admin'").get();
+    const cookie = 'd'.repeat(64);
+    sql.prepare('INSERT INTO sessions(token_hash,membership_id,credential_hash,expires_at) VALUES(?,?,?,?)').run(await hash(cookie), member.id, await hash(env.BOOTSTRAP_TOKEN), now() + 3600);
+    const view = await (await call('/api/bootstrap', { cookie })).json();
+    assert.equal(view.session.role, 'school_admin');
+    assert.deepEqual((await (await call('/api/students', { cookie })).json()).students.map((s) => s.id), ['all-school']);
+    assert.equal(view.account.staff.canManage, true);
+    assert.equal(view.account.staff.canManageAdmins, false);
+    assert.equal((await call('/api/account/staff/invitations', { method: 'POST', body: { ...invitation, ownerName: 'Second Admin', email: 'second@school.example', role: 'school_admin' } })).status, 201);
+    const pending = sql.prepare("SELECT id FROM staff_invitations WHERE state='pending'").get();
+    assert.equal((await call('/api/account/staff/invitations/' + pending.id, { method: 'DELETE', cookie })).status, 403);
+    assert.equal((await call('/api/account/staff/invitations/' + pending.id, { method: 'DELETE' })).status, 200);
+  } finally { globalThis.fetch = original; }
+});
+
+test('operator-provisioned School Admins are listed and can be disabled or changed to Educators by District Admins', async () => {
+  const { sql, env, call } = await setup();
+  sql.exec("INSERT INTO memberships(id,tenant_id,subject,name,role,school_id) VALUES('c','a','existing-admin','Existing Admin','school_admin','a2'),('d','b','other-admin','Other District','school_admin','b1'),('e','a','district-peer','District Peer','district_admin',NULL)");
+  let account = await (await call('/api/account')).json();
+  assert.deepEqual(account.staff.schools.map((s) => s.id), ['a1', 'a2']);
+  assert.deepEqual(account.staff.members.map((m) => m.id), ['c']);
+  const settings = { active: false, canEdit: true, canReassign: true, role: 'school_admin', version: 1 };
+  assert.equal((await call('/api/account/staff/d', { method: 'PUT', body: settings })).status, 404);
+  assert.equal((await call('/api/account/staff/e', { method: 'PUT', body: settings })).status, 404);
+  assert.equal((await call('/api/account/staff/c', { method: 'PUT', body: settings })).status, 200);
+  assert.equal(sql.prepare("SELECT active FROM memberships WHERE id='c'").get().active, 0);
+  const demote = { ...settings, active: true, role: 'staff', version: 2 };
+  assert.equal((await call('/api/account/staff/c', { method: 'PUT', body: demote })).status, 400);
+  assert.equal((await call('/api/account/staff/c', { method: 'PUT', body: { ...demote, ownerName: 'Existing Admin', email: 'existing@school.example' } })).status, 200);
+  account = await (await call('/api/account')).json();
+  assert.equal(account.staff.members[0].role, 'staff');
+  assert.equal(account.staff.members[0].version, 3);
+  const cookie = 'c'.repeat(64);
+  sql.prepare('INSERT INTO sessions(token_hash,membership_id,credential_hash,expires_at) VALUES(?,?,?,?)').run(await hash(cookie), 'c', await hash(env.BOOTSTRAP_TOKEN), now() + 3600);
+  assert.equal((await (await call('/api/bootstrap', { cookie })).json()).session.role, 'staff');
+});
+
+test('both administrator roles can send and manage more than 100 invitations without a count cap', async () => {
+  const { inviteStaff } = await import('../src/staff.mjs');
+  for (const role of ['district_admin', 'school_admin']) {
+    const { sql, env, call } = await setup(role);
+    const member = sql.prepare("SELECT * FROM memberships WHERE id='admin'").get();
+    for (let i = 0; i < 102; i++) await inviteStaff(env.DB, member, env, { ...invitation, ownerName: 'Educator ' + i, email: `educator${i}@school.example` }, async () => Response.json({ id: 'email' }));
+    const account = await (await call('/api/account')).json();
+    assert.equal(account.staff.invitations.length, 102);
+    assert.equal(sql.prepare('SELECT COUNT(*) n FROM staff_invitations').get().n, 102);
+  }
+});
+
+test('role migration preserves existing Educator restrictions and invitation roles and access versions', async () => {
+  const sql = new DatabaseSync(':memory:');
+  sql.exec('PRAGMA foreign_keys=ON');
+  const migrations = readdirSync(new URL('../drizzle/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
+  for (const migration of migrations.filter((f) => !f.startsWith('0007'))) sql.exec(readFileSync(new URL('../drizzle/' + migration, import.meta.url), 'utf8'));
+  sql.exec("INSERT INTO tenants(id,name) VALUES('a','District'); INSERT INTO schools(id,tenant_id,name) VALUES('a1','a','School'); INSERT INTO memberships(id,tenant_id,subject,name,role,school_id) VALUES('c','a','staff','Educator','school_admin','a1'),('d','a','admin','School Admin','school_admin','a1'); INSERT INTO staff_access(membership_id,tenant_id,school_id,owner_name,email,can_edit,can_reassign,version) VALUES('c','a','a1','Educator','educator@school.example',0,0,7); INSERT INTO staff_invitations(id,tenant_id,school_id,owner_name,email,token_hash,can_edit,can_reassign,expires_at,created_by) VALUES('i','a','a1','Invited','invited@school.example','hash',0,0,9999999999,'d')");
+  sql.exec(readFileSync(new URL('../drizzle/0007_school_admin_roles.sql', import.meta.url), 'utf8'));
+  assert.equal(sql.prepare("SELECT role FROM staff_access WHERE membership_id='c'").get().role, 'staff');
+  assert.equal(sql.prepare("SELECT role FROM staff_invitations WHERE id='i'").get().role, 'staff');
+  assert.equal(sql.prepare("SELECT access_version FROM memberships WHERE id='c'").get().access_version, 7);
+  assert.equal(sql.prepare("SELECT access_version FROM memberships WHERE id='d'").get().access_version, 1);
+  assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+const uniqueInvitation = (i, schoolId = 'a1') => ({ ...invitation, ownerName: `Invited Educator ${i}`, email: `invited${i}@school.example`, schoolId });
+const invitePath = '/api/account/staff/invitations';
+async function anotherAdmin(f, { id = 'd', tenant = 'a', school = 'a1' } = {}) {
+  f.sql.prepare("INSERT INTO memberships(id,tenant_id,subject,name,role,school_id) VALUES(?,?,?,?,'school_admin',?)").run(id, tenant, 'admin:' + id, 'Another administrator', school);
+  const cookie = id.repeat(64);
+  f.sql.prepare('INSERT INTO sessions(token_hash,membership_id,credential_hash,expires_at) VALUES(?,?,?,?)').run(await hash(cookie), id, await hash(f.env.BOOTSTRAP_TOKEN), now() + 3600);
+  return (body, headers = {}) => f.call(invitePath, { method: 'POST', body, cookie, headers });
+}
+
+test('public Try It identities and spoofed role, email and forwarding headers cannot send real invitations', async () => {
+  const f = await setup();
+  const original = globalThis.fetch;
+  let outgoing = 0;
+  globalThis.fetch = async () => { outgoing++; return Response.json({ id: 'email' }); };
+  try {
+    for (const cookie of ['', 'f'.repeat(64)]) {
+      const response = await f.call(invitePath, { method: 'POST', cookie, body: { ...invitation, role: 'district_admin', demo: true, tenantId: 'a', senderIP: '192.0.2.1' }, headers: { Referer: origin + '/demo', 'X-Forwarded-For': '192.0.2.1', 'CF-Connecting-IP': '192.0.2.2', 'Cf-Access-Authenticated-User-Email': invitation.email, 'X-User-Role': 'district_admin' } });
+      assert.equal(response.status, 401);
+    }
+    assert.equal(outgoing, 0);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM staff_invitations').get().n, 0);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM rate_limits').get().n, 0);
+  } finally { globalThis.fetch = original; }
+});
+
+test('account invitation pacing survives IP rotation, counts invalid attempts and returns Retry-After without sending', async () => {
+  const f = await setup(); f.env.INVITATION_ACCOUNT_LIMIT = '2';
+  const original = globalThis.fetch;
+  let outgoing = 0;
+  globalThis.fetch = async () => { outgoing++; return Response.json({ id: 'email' }); };
+  try {
+    assert.equal((await f.call(invitePath, { method: 'POST', body: { ...invitation, canEdit: 'bad' } })).status, 400);
+    assert.equal((await f.call(invitePath, { method: 'POST', body: uniqueInvitation(1) })).status, 201);
+    const blocked = await f.call(invitePath, { method: 'POST', body: uniqueInvitation(2), headers: { 'CF-Connecting-IP': '192.0.2.42' } });
+    assert.equal(blocked.status, 429);
+    assert.ok(Number(blocked.headers.get('Retry-After')) > 0);
+    assert.ok(Number(blocked.headers.get('Retry-After')) <= 600);
+    assert.equal(outgoing, 1);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM staff_invitations').get().n, 1);
+  } finally { globalThis.fetch = original; }
+});
+
+test('IP pacing spans accounts and districts and ignores attacker-chosen forwarding headers', async () => {
+  const f = await setup(); f.env.INVITATION_IP_LIMIT = '2';
+  const otherDistrict = await anotherAdmin(f, { tenant: 'b', school: 'b1' });
+  const original = globalThis.fetch;
+  let outgoing = 0;
+  globalThis.fetch = async () => { outgoing++; return Response.json({ id: 'email' }); };
+  try {
+    const headers = { 'CF-Connecting-IP': '192.0.2.5', 'X-Forwarded-For': '198.51.100.1' };
+    assert.equal((await f.call(invitePath, { method: 'POST', body: uniqueInvitation(1), headers })).status, 201);
+    assert.equal((await otherDistrict(uniqueInvitation(2, 'b1'), { ...headers, 'X-Forwarded-For': '198.51.100.2' })).status, 201);
+    assert.equal((await otherDistrict(uniqueInvitation(3, 'b1'), { ...headers, 'X-Forwarded-For': '198.51.100.3' })).status, 429);
+    assert.equal(outgoing, 2);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM staff_invitations').get().n, 2);
+    assert.ok(f.sql.prepare('SELECT key FROM rate_limits').all().every(({ key }) => !key.includes('192.0.2.5') && !key.includes('invited') && !key.includes('school.example')));
+  } finally { globalThis.fetch = original; }
+});
+
+test('district pacing holds across admin accounts and source IPs while other districts keep their own allowance', async () => {
+  const f = await setup(); f.env.INVITATION_DISTRICT_LIMIT = '2';
+  const sameDistrict = await anotherAdmin(f);
+  const otherDistrict = await anotherAdmin(f, { id: 'e', tenant: 'b', school: 'b1' });
+  const original = globalThis.fetch;
+  let outgoing = 0;
+  globalThis.fetch = async () => { outgoing++; return Response.json({ id: 'email' }); };
+  try {
+    assert.equal((await f.call(invitePath, { method: 'POST', body: uniqueInvitation(1), headers: { 'CF-Connecting-IP': '192.0.2.1' } })).status, 201);
+    assert.equal((await sameDistrict(uniqueInvitation(2), { 'CF-Connecting-IP': '192.0.2.2' })).status, 201);
+    assert.equal((await sameDistrict(uniqueInvitation(3), { 'CF-Connecting-IP': '192.0.2.3' })).status, 429);
+    assert.equal((await otherDistrict(uniqueInvitation(4, 'b1'), { 'CF-Connecting-IP': '192.0.2.4' })).status, 201);
+    assert.equal(outgoing, 3);
+    assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM staff_invitations WHERE tenant_id='a'").get().n, 2);
+    assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM staff_invitations WHERE tenant_id='b'").get().n, 1);
+  } finally { globalThis.fetch = original; }
+});
+
+test('recipient pacing prevents repeated emails across districts after revocation and failed delivery', async () => {
+  for (const failure of [false, true]) {
+    const f = await setup(); f.env.INVITATION_RECIPIENT_LIMIT = '1';
+    const otherDistrict = await anotherAdmin(f, { tenant: 'b', school: 'b1' });
+    const original = globalThis.fetch;
+    let outgoing = 0;
+    globalThis.fetch = async () => { outgoing++; return new Response('', { status: failure ? 503 : 200 }); };
+    try {
+      assert.equal((await f.call(invitePath, { method: 'POST', body: invitation })).status, failure ? 502 : 201);
+      if (!failure) {
+        const row = f.sql.prepare('SELECT id FROM staff_invitations').get();
+        assert.equal((await f.call(invitePath + '/' + row.id, { method: 'DELETE' })).status, 200);
+      }
+      const blocked = await otherDistrict({ ...invitation, schoolId: 'b1', email: invitation.email.toUpperCase() });
+      assert.equal(blocked.status, 429);
+      assert.ok(Number(blocked.headers.get('Retry-After')) <= 3600);
+      assert.equal(outgoing, 1);
+      assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM staff_invitations WHERE tenant_id='b'").get().n, 0);
+    } finally { globalThis.fetch = original; }
+  }
+});
+
+test('invitation counters recover after expiry, use shared unknown IPs and never rely on process memory', async (t) => {
+  const f = await setup(); f.env.INVITATION_IP_LIMIT = '1';
+  const other = await anotherAdmin(f);
+  let clock = Date.now(); t.mock.method(Date, 'now', () => clock);
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ id: 'email' });
+  try {
+    assert.equal((await f.call(invitePath, { method: 'POST', body: uniqueInvitation(1) })).status, 201);
+    assert.equal((await other(uniqueInvitation(2), { 'CF-Connecting-IP': 'invalid', 'X-Forwarded-For': '192.0.2.9' })).status, 429);
+    f.sql.exec("INSERT INTO rate_limits(key,attempts,expires_at) VALUES('demo-ai:keep',1,0)");
+    clock += 601000;
+    assert.equal((await other(uniqueInvitation(3))).status, 201);
+    assert.equal(f.sql.prepare("SELECT attempts FROM rate_limits WHERE key='demo-ai:keep'").get().attempts, 1);
+    assert.ok(f.sql.prepare("SELECT attempts FROM rate_limits WHERE key LIKE 'invitation:ip:%'").all().every((r) => r.attempts === 1));
+  } finally { globalThis.fetch = original; }
+});
+
+test('concurrent invitation requests cannot exceed atomic account limits', async () => {
+  const f = await setup(); f.env.INVITATION_ACCOUNT_LIMIT = '3';
+  const original = globalThis.fetch;
+  let outgoing = 0;
+  globalThis.fetch = async () => { outgoing++; return Response.json({ id: 'email' }); };
+  try {
+    const responses = await Promise.all(Array.from({ length: 12 }, (_, i) => f.call(invitePath, { method: 'POST', body: uniqueInvitation(i) })));
+    assert.equal(responses.filter((r) => r.status === 201).length, 3);
+    assert.equal(responses.filter((r) => r.status === 429).length, 9);
+    assert.equal(outgoing, 3);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM staff_invitations').get().n, 3);
+    assert.equal(f.sql.prepare("SELECT attempts FROM rate_limits WHERE key LIKE 'invitation:account:%'").get().attempts, 3);
+  } finally { globalThis.fetch = original; }
+});
+
+test('invitation sending fails closed when rate storage or protection configuration is unavailable', async () => {
+  const original = globalThis.fetch;
+  let outgoing = 0;
+  globalThis.fetch = async () => { outgoing++; return Response.json({ id: 'email' }); };
+  try {
+    for (const problem of ['storage', 'secret', 'limits']) {
+      const f = await setup();
+      if (problem === 'storage') f.sql.exec('DROP TABLE rate_limits');
+      if (problem === 'secret') delete f.env.RESEND_API_KEY;
+      if (problem === 'limits') f.env.INVITATION_IP_LIMIT = '0';
+      assert.equal((await f.call(invitePath, { method: 'POST', body: invitation })).status, 503);
+      assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM staff_invitations').get().n, 0);
+    }
+    assert.equal(outgoing, 0);
+  } finally { globalThis.fetch = original; }
+});
+
+test('School Admins can invite School Admins and Educators only to their own school and revoke their own pending admin invitations', async () => {
+  const f = await setup('school_admin');
+  f.seed('same', 'a', 'School A', 'Other Owner');
+  f.seed('school-two', 'a', 'School A2', 'Other Owner');
+  f.seed('same', 'b', 'School B', 'Other Owner');
+  const original = globalThis.fetch;
+  const outgoing = [];
+  globalThis.fetch = async (url, options) => { outgoing.push(JSON.parse(options.body)); return Response.json({ id: 'email' }); };
+  try {
+    const inviteAdmin = { ...uniqueInvitation('admin'), role: 'school_admin' };
+    for (const schoolId of ['a2', 'b1']) assert.equal((await f.call(invitePath, { method: 'POST', body: { ...inviteAdmin, schoolId } })).status, 403);
+    assert.equal((await f.call(invitePath, { method: 'POST', body: inviteAdmin })).status, 201);
+    assert.equal((await f.call(invitePath, { method: 'POST', body: { ...uniqueInvitation('educator'), role: 'staff' } })).status, 201);
+    assert.equal((await f.call(invitePath, { method: 'POST', body: { ...uniqueInvitation('district'), role: 'district_admin' } })).status, 400);
+    const secret = outgoing[0].text.match(/\/join#([a-f0-9]{64})/)[1];
+    await acceptStaffInvite(f.env.DB, { iss: 'issuer', sub: 'school-invited-admin', email: inviteAdmin.email }, secret);
+    const id = f.sql.prepare("SELECT id FROM memberships WHERE subject='issuer|school-invited-admin'").get().id;
+    const cookie = 'f'.repeat(64);
+    f.sql.prepare('INSERT INTO sessions(token_hash,membership_id,credential_hash,expires_at) VALUES(?,?,?,?)').run(await hash(cookie), id, await hash(f.env.BOOTSTRAP_TOKEN), now() + 3600);
+    const bootstrap = await (await f.call('/api/bootstrap', { cookie })).json();
+    assert.equal(bootstrap.session.role, 'school_admin');
+    assert.equal(bootstrap.account.staff.canInviteAdmins, true);
+    assert.equal(bootstrap.account.staff.canManageAdmins, false);
+    assert.deepEqual((await (await f.call('/api/students', { cookie })).json()).students.map((s) => s.id), ['same']);
+    assert.equal((await f.call('/api/students/school-two/evidence', { cookie })).status, 404);
+    assert.equal((await f.call(invitePath, { method: 'POST', body: { ...uniqueInvitation('pending-admin'), role: 'school_admin' } })).status, 201);
+    const pending = f.sql.prepare("SELECT id FROM staff_invitations WHERE role='school_admin' AND state='pending'").get();
+    const summary = await (await f.call('/api/account')).json();
+    assert.equal(summary.staff.invitations.find((entry) => entry.id === pending.id).canRevoke, 1);
+    assert.equal((await f.call(invitePath + '/' + pending.id, { method: 'DELETE', cookie })).status, 403);
+    assert.equal((await f.call(invitePath + '/' + pending.id, { method: 'DELETE' })).status, 200);
+    assert.equal(outgoing.length, 3);
+  } finally { globalThis.fetch = original; }
 });

@@ -58,8 +58,14 @@ npm run dev</pre
       the token in source, a URL or browser JavaScript.
     </p>
     <h2>Register the district license</h2>
-    <p>Read the <a href="/license">District Use License</a>. Obtain a signed district receipt from Advocate and import it at <a href="/license-setup">District license setup</a> after provisioning named administrator access. Apply every migration through <code>0006_district_license.sql</code>. Production requires <code>DISTRICT_LICENSE_MODE=required</code>, the receipt’s <code>DISTRICT_LICENSE_REGISTRATION_ID</code>, and <code>DISTRICT_LICENSE_JURISDICTION</code>. Your own cloud account is permitted; a hosted subscription and Stripe configuration are not required.</p>
+    <p>Read the <a href="/license">District Use License</a>. Obtain a signed district receipt from Advocate and import it at <a href="/license-setup">District license setup</a> after provisioning named administrator access. Apply every migration through <code>0007_school_admin_roles.sql</code>. Production requires <code>DISTRICT_LICENSE_MODE=required</code>, the receipt’s <code>DISTRICT_LICENSE_REGISTRATION_ID</code>, and <code>DISTRICT_LICENSE_JURISDICTION</code>. Your own cloud account is permitted; a hosted subscription and Stripe configuration are not required.</p>
     <p>Verification happens locally. Retain the receipt and accepted license with your deployment records. There are no routine licensing network calls. Account setup and scoped record retrieval remain available while a receipt is missing.</p>
+    <h2>Privacy in both AI modes</h2>
+    <p>Full AI and Safe AI exclude student names, real IDs and identifying text from model prompts. Both can receive approved requirement statuses under temporary labels such as “Student 003.” Original questions, notes, uploaded evidence, filenames and the alias-to-name mapping stay in ICAP. After inference, the UI can restore names only for authorized staff with student details revealed.</p>
+    <h2>Optional Safe AI</h2>
+    <p>PII means personally identifiable information, such as student names, student IDs, or other details that identify a student.</p>
+    <p><strong>Model sourced from <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct">Hugging Face · New York</a></strong><small class="safe-ai-model-name">Model: SmolLM2-135M-Instruct</small></p>
+    <p>Safe AI provides basic search and planning help using a model developed by Hugging Face. Deploy the separate private Cloudflare service described in <code>safe-ai/README.md</code> and verify its isolation before enabling it in the Account controls. The model runs with internet access disabled and no external AI fallback. Questions and records are not sent to Hugging Face. Staff review all responses and make student decisions.</p>
     <h2>Before using real education records</h2>
     <p>
       Complete district/vendor agreements and a deployment-specific notice. Set

@@ -1,6 +1,8 @@
 import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { validatePublishedResources } from "./validate-resources.mjs";
 const root = path.resolve(import.meta.dirname, "..");
+await validatePublishedResources();
 const decoderRoot = process.env.ICAP_BROWSER_DEPENDENCIES ? path.resolve(process.env.ICAP_BROWSER_DEPENDENCIES) : path.join(root, "node_modules");
 const assets = {};
 const licenseText = await readFile(path.join(root, "LICENSE"), "utf8");
@@ -49,18 +51,24 @@ assets["/demo.html"] = {
 const security = (
   await readFile(path.join(root, "src/security.mjs"), "utf8")
 ).replace(/^export /gm, "");
+const resourceModules = (await Promise.all(["quality-elements", "resource-catalog", "worksheet-document", "learning-policy", "evidence-review-policy"].map(async (name) => (await readFile(path.join(root, "public", name + ".mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "")))).join("\n");
 const model = (
   await readFile(path.join(root, "public/model.mjs"), "utf8")
-).replace(/^export /gm, "");
-const aiPolicy = (await readFile(path.join(root, "public/ai-policy.mjs"), "utf8")).replace(/^export /gm, "");
+).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const aiPolicy = (await readFile(path.join(root, "public/ai-policy.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const tierPolicy = (await readFile(path.join(root, "public/tier-policy.mjs"), "utf8")).replace(/^export /gm, "");
 const searchGuidance = (await readFile(path.join(root, "public/guidance.mjs"), "utf8")).replace(/^export /gm, "");
 const searchContext = (await readFile(path.join(root, "public/search-context.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const ai = (await readFile(path.join(root, "src/ai.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const demoIdentity = (await readFile(path.join(root, "src/demo-identity.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const demoInvitations = (await readFile(path.join(root, "src/demo-invitations.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const demoAI = (await readFile(path.join(root, "src/demo-ai.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const reminderPolicySource = (await readFile(path.join(root, "public/reminder-policy.mjs"), "utf8")).replace(/^export /gm, "");
 const reminders = (await readFile(path.join(root, "src/reminders.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const evidencePolicy = (await readFile(path.join(root, "public/evidence-policy.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const evidence = (await readFile(path.join(root, "src/evidence.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const branding = (await readFile(path.join(root, "public/district-branding.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const invitationSecurity = (await readFile(path.join(root, "src/invitation-security.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const staffSource = (await readFile(path.join(root, "src/staff.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const licenseModules = (await Promise.all(["license-keys", "license-policy", "district-license", "license-installation"].map(async (name) => (await readFile(path.join(root, "src", name + ".mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "")))).join("\n");
 const worker = (
@@ -72,7 +80,7 @@ await mkdir(path.join(root, "dist/server"), { recursive: true });
 await mkdir(path.join(root, "dist/.openai"), { recursive: true });
 await writeFile(
   path.join(root, "dist/server/index.js"),
-  `globalThis.__ICAP_ASSETS__=${JSON.stringify(assets)};\n${security}\n${model}\n${aiPolicy}\n${searchGuidance}\n${searchContext}\n${ai}\n${reminderPolicySource}\n${reminders}\n${evidencePolicy}\n${evidence}\n${branding}\n${staffSource}\n${licenseModules}\n${worker}`,
+  `globalThis.__ICAP_ASSETS__=${JSON.stringify(assets)};\n${security}\n${resourceModules}\n${model}\n${aiPolicy}\n${tierPolicy}\n${searchGuidance}\n${searchContext}\n${ai}\n${demoIdentity}\n${demoInvitations}\n${demoAI}\n${reminderPolicySource}\n${reminders}\n${evidencePolicy}\n${evidence}\n${branding}\n${invitationSecurity}\n${staffSource}\n${licenseModules}\n${worker}`,
 );
 try {
   await writeFile(path.join(root, "dist/.openai/hosting.json"), await readFile(path.join(root, ".openai/hosting.json")));

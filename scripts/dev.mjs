@@ -39,6 +39,8 @@ sqlite
   )
   .run();
 sqlite.exec(readFileSync(path.join(root, "drizzle/0006_district_license.sql"), "utf8"));
+if (!sqlite.prepare("PRAGMA table_info(staff_access)").all().some((column) => column.name === "role"))
+  sqlite.exec(readFileSync(path.join(root, "drizzle/0007_school_admin_roles.sql"), "utf8"));
 let key;
 const keyPath = path.join(root, ".dev-access-key");
 if (existsSync(keyPath)) key = readFileSync(keyPath, "utf8").trim();

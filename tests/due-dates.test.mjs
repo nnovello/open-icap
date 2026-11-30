@@ -39,6 +39,40 @@ test("deadline ordering is chronological, stable on ties, undated last and leave
   assert.equal(compareDueDates(null, undefined), 0);
 });
 
+test("Try It keeps one overdue student first and every other deadline in the future as the calendar advances", async (t) => {
+  for (const [now, today] of [
+    ["2026-11-21T19:00:00Z", "2026-11-21"],
+    ["2027-01-01T06:30:00Z", "2026-12-31"], // Still December 31 in Denver.
+    ["2027-01-01T19:00:00Z", "2027-01-01"],
+    ["2028-02-27T19:00:00Z", "2028-02-27"], // Leap day.
+    ["2028-03-11T19:00:00Z", "2028-03-11"], // Spring DST change.
+    ["2028-11-04T19:00:00Z", "2028-11-04"], // Fall DST change.
+  ]) {
+    await t.test(today, async (t) => {
+      t.mock.timers.enable({ apis: ["Date"], now: new Date(now) });
+      const model = await import(`../public/model.mjs?demo-calendar=${now}`);
+      assert.equal(model.TODAY, today);
+      const roster = model.studentsByNextDue(model.fixtures());
+      const offset = (date) => (Date.parse(date) - Date.parse(today)) / 86_400_000;
+      assert.equal(roster.length, 100);
+      assert.equal(roster[0].id, "s2");
+      assert.equal(offset(model.nextDue(roster[0]).date), -7);
+      assert.equal(roster.filter((s) => model.nextDue(s).date < today).length, 1);
+      for (const s of roster) {
+        assert.ok(offset(s.tierReview) >= 21 && offset(s.tierReview) <= 34);
+        for (const support of s.supports) {
+          const days = offset(support.due);
+          assert.ok(s.id === "s2" ? days === -7 : days >= 3 && days <= 16);
+        }
+      }
+      const future = roster.slice(1).map((s) => model.nextDue(s).date);
+      assert.ok(future.every((date) => date > today));
+      assert.deepEqual(future, [...future].sort());
+      assert.ok(new Set(future).size > 1, "Future dates are staggered");
+    });
+  }
+});
+
 test("overview, paginated student list and every queue tab render deadline columns in date order", async () => {
   const students = Array.from({ length: 102 }, (_, i) => student(`s${i}`));
   students[0].tierReview = "2026-12-20";

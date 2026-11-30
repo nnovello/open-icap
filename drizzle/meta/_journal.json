@@ -50,6 +50,13 @@
       "when": 1795233600000,
       "tag": "0006_district_license",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795233600001,
+      "tag": "0007_school_admin_roles",
+      "breakpoints": true
     }
   ]
 }

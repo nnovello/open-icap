@@ -1,7 +1,7 @@
 import { escapeHtml as e } from "./model.mjs";
 
 export function accountRoleLabel(role) {
-  return { district_admin: "District administrator", school_admin: "School administrator", staff: "Staff · assigned work" }[role] || "Workspace member";
+  return { district_admin: "District administrator", school_admin: "School administrator", staff: "Educator (staff)" }[role] || "Workspace member";
 }
 
 export function accountMenuMarkup(session, demo = false) {

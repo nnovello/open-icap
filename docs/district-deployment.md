@@ -7,7 +7,7 @@ Open ICAP is source-available under the [District Use License](../LICENSE), offe
 1. Obtain the source release, retain its license and version, install Node.js 24 or newer, and run `npm ci`, `npm test`, `npm run check`, and `npm run build`.
 2. Register the district with Advocate. An authorized representative must accept the exact license version after district approvals. Until online email is configured, use Advocate's written registration process. Retain the accepted license and signed JSON receipt.
 3. Create a district-controlled Cloudflare account and private D1 database with the intended jurisdiction. Replace the database placeholder in `wrangler.jsonc`. Configure an HTTPS custom domain and `APP_ORIGIN`. Keep public workers.dev and preview origins disabled.
-4. Review and apply every migration in `drizzle/`, in order, through Wrangler. Do not edit already applied migrations. The licensing migration is `0006_district_license.sql`.
+4. Review and apply every migration in `drizzle/`, in order, through Wrangler. Do not edit already applied migrations. The licensing migration is `0006_district_license.sql`; role management also requires `0007_school_admin_roles.sql`. Existing Educator grants remain restricted, existing School Admins retain their role, and pending invitations remain Educator invitations.
 5. Provision the district, schools, and named administrator memberships as described in the README. Each identity belongs to its authenticated district and school. The receipt registration ID is not an application tenant ID and grants no school membership.
 6. Configure `DISTRICT_LICENSE_MODE=required`, `DISTRICT_LICENSE_REGISTRATION_ID` from the receipt, `DISTRICT_LICENSE_JURISDICTION`, and `LICENSE_REGISTRATION_URL`. Verify the district's configured name and jurisdiction match the receipt.
 7. Configure the school identity provider through Cloudflare Access, require MFA, and protect all application and origin routes. Verify the Access team domain, audience, and exact issuer/subject membership mapping. Temporary operator access is for installation only; disable it after named staff identity works.
@@ -30,9 +30,16 @@ Student-data storage, identity, email, and AI settings are described in the READ
 
 ## Optional email and AI
 
+Review the README’s invitation abuse limits before enabling email. A dedicated encrypted `INVITATION_RATE_LIMIT_SECRET` is recommended; the existing Resend API key is the fallback. Verify that only trusted ingress supplies `CF-Connecting-IP`. Try It invitations are signed links shared through visitors’ own email apps or copied links. Enable them with `DEMO_INVITES_ENABLED=true` and the encrypted invitation secret; no email-provider account is required. Recipients join the sender’s shared AI allowance across networks.
+
 Assigned staff invitations and reminders require the README's Resend settings and verified sender. Reminder email contains counts and dates rather than student names or records. Do not repurpose the licensing service's sender, credentials, or database as district identity.
 
-No AI is the default. Safe AI requires the separately deployed no-egress service and its isolation declaration. Full AI requires explicit district consent and transmits only the application-defined allowlist. Evidence files, filenames, assignment instructions, and individual records must not be sent to an external AI provider.
+**Safe AI · Model sourced from [Hugging Face · New York](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct)**  
+<small>Model: SmolLM2-135M-Instruct</small>
+
+The model is developed by Hugging Face and runs privately on Cloudflare; questions and records are not sent to Hugging Face. Staff review its responses.
+
+No AI is the default. Safe AI requires the separately deployed no-egress service and its isolation declaration. Full AI requires explicit district consent and transmits only the application-defined allowlist. Both modes may receive approved structured requirement statuses under temporary student aliases. Names, real IDs, other identifying details, original questions, free-text records, uploaded evidence, filenames and alias mappings never go to either model. PII means personally identifiable information, such as student names or student IDs. After the model responds, the authenticated UI can restore names only when authorized staff reveal student details.
 
 ## Updates and rollback
 

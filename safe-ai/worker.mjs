@@ -28,7 +28,7 @@ export class SafeAI extends DurableObject {
       await this.starting;
       return await this.ctx.container.getTcpPort(8080).fetch("http://container/v1/chat/completions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(completion), signal: AbortSignal.timeout(30000), redirect: "error",
+        body: JSON.stringify(completion), signal: AbortSignal.timeout(30000), redirect: "manual",
       });
     } catch { return new Response("Private model unavailable.", { status: 503 }); }
   }

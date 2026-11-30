@@ -1,3 +1,6 @@
+import { resourceCatalog, findResource } from "./resource-catalog.mjs";
+import { renderWorksheetBody } from "./worksheet-document.mjs";
+
 export const TODAY = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Denver",
   year: "numeric",
@@ -163,14 +166,15 @@ export const staff = [
   "Alex Rivera",
   "Sam Patel",
 ];
+// Invented schools shared by the Try It roster, filters and staff affiliations.
 export const schools = [
-  "Aspen Ridge High",
-  "Mesa Valley High",
-  "Summit Creek High",
+  "Moonberry High",
+  "Cloudwhistle High",
+  "Sunpetal High",
 ];
 // Entirely fictional names, informed by the region's diversity. Name order is
 // interleaved; no race/ethnicity labels are inferred or stored in demo records.
-export const DEMO_DISTRICT = "Front Range Demo School District";
+export const DEMO_DISTRICT = "Colorful Colorado Schools";
 const names = [
   "Amelia Torres",
   "Noah Bennett",
@@ -275,6 +279,12 @@ const names = [
 ];
 
 export function fixtures() {
+  // Roll demo deadlines with today's district date, including across DST/year boundaries.
+  const dueIn = (days) => {
+    const date = new Date(`${TODAY}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
   return names.map((name, i) => ({
     id: `s${i + 1}`,
     name,
@@ -297,7 +307,7 @@ export function fixtures() {
       "Small-group pathway and financial planning",
       "Individualized advising and coordinated opportunities",
     ][i % 3],
-    tierReview: "2026-12-01",
+    tierReview: dueIn(21 + (i % 14)),
     annualDate: i % 4 === 0 ? "" : "2026-10-21",
     annualChanges:
       i % 4 === 0 ? "" : "Updated goal and discussed next-year course choices.",
@@ -345,7 +355,7 @@ export function fixtures() {
                   ? "Financial planning small group"
                   : "Course planning check-in",
               owner: staff[i % 4],
-              due: "2026-11-24",
+              due: dueIn(i === 1 ? -7 : 3 + (i % 14)),
               status: "Active",
               progress:
                 "Initial conversation completed; next review scheduled.",
@@ -454,6 +464,7 @@ export function rollPortfolio(student, newYear) {
   s.annualDate = "";
   s.annualChanges = "";
   s.wbl = null;
+  s.learningActivities = [];
   for (const r of requirements) {
     const v = s.reviews[r.id];
     v.status = v.reference ? "pending" : "missing";
@@ -493,6 +504,9 @@ export function emptyStudent({ name, school, grade, owner, id }) {
     tier: 1,
     tierReason: "Universal planning access",
     tierReview: "",
+    tierStudentInput: "",
+    tierReviewedAt: "",
+    tierReviewedBy: "",
     annualDate: "",
     annualChanges: "",
     studentVoice: "",
@@ -513,6 +527,7 @@ export function emptyStudent({ name, school, grade, owner, id }) {
       ]),
     ),
     supports: [],
+    learningActivities: [],
     wbl: null,
   };
 }
@@ -525,31 +540,79 @@ export function escapeHtml(s) {
       ],
   );
 }
-export function exportStudent(
-  s,
-  { audience = "student", recipient = "", purpose = "", basis = "" } = {},
-) {
+// Audience is derived from document content, never a caller-provided label.
+export const documentAudiences = Object.freeze({
+  student: "For Review With Students",
+  staff: "School Staff Use Only — Do NOT Show to Students",
+  transfer: "Receiving School Staff Use Only — Do NOT Show to Students",
+});
+
+// Current templates are selected from a versioned, source-backed catalog.
+export const printableResources = resourceCatalog;
+
+export function documentPage(title, audience, body, { year = "", prepared = TODAY } = {}) {
   const e = escapeHtml;
-  const common = {
-    name: s.name,
-    grade: s.grade,
-    school: s.school,
-    year: s.year,
-    goal: s.goal,
-    benchmark: s.benchmark,
-    studentVoice: s.studentVoice,
-    nextStep: s.nextStep,
-    annualDate: s.annualDate,
-    annualChanges: s.annualChanges,
-  };
-  let html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${e(s.name)} · ICAP summary</title><style>body{font:16px/1.6 system-ui;max-width:820px;margin:50px auto;padding:24px;color:#1c2e49}h1{font-size:32px}h2{margin-top:30px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ddd}small{color:#53657c}@media print{body{margin:0}}</style><small>OPEN ICAP · ${e(s.year)} · ${audience === "student" ? "STUDENT PLANNING SUMMARY" : "PORTFOLIO TRANSFER INDEX"}</small><h1>${e(s.name)}</h1><p>${e(s.school)} · Grade ${s.grade}</p><h2>Where I want to go</h2><p>${e(s.goal || "Discuss your next goal with your advisor.")}</p><h2>My next benchmark</h2><p>${e(s.benchmark || "Set a benchmark with your advisor.")}</p><h2>My perspective</h2><p>${e(s.studentVoice || "Ready to add during your next conversation.")}</p><h2>My next step</h2><p>${e(s.nextStep || "Schedule a planning conversation.")}</p><p>School contact: ${e(s.owner)}</p><h2>Latest annual review</h2><p>${e(s.annualDate || "Not recorded")} · ${e(s.annualChanges)}</p>`;
+  const label = documentAudiences[audience];
+  if (!label) throw Error("Choose a supported document audience.");
+  const worksheetDocument = body.includes('class="worksheet"') && !body.includes('class="document-section"');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(title)}</title><style>
+    *{box-sizing:border-box}body{font:11pt/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;padding:20px;color:#17202a;background:white}h1{font-size:22pt;line-height:1.2}h2{font-size:15pt;margin-top:24px;break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}small{font-size:9pt}.audience{border:2px solid #17202a;padding:10px;font-weight:750;font-size:11pt}.metadata{font-size:9pt}.answer{min-height:72px;border-bottom:1px solid #777;margin-bottom:22px;padding:8px 0}.answer p{margin:0}.document-section{break-before:page}.document-section:first-of-type{break-before:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;vertical-align:top;padding:8px;border:1px solid #aaa;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}.print-footer{display:none}.print-page-frame{width:100%;border-collapse:collapse;border-spacing:0}.print-page-frame>thead>tr>td,.print-page-frame>tbody>tr>td,.print-page-frame>tfoot>tr>td{border:0;padding:0}.print-page-frame>tbody>tr{break-inside:auto}.print-page-frame>thead{display:table-header-group}.print-page-frame>tfoot{display:table-footer-group}.worksheet-document h1{font-size:17pt;margin:10px 0}.worksheet-document .audience{font-size:9pt;padding:7px}.worksheet-document .metadata{font-size:8pt;margin:6px 0}.worksheet-document .print-page-frame>tbody>tr>td>p{font-size:9pt;margin:6px 0}.worksheet-document .worksheet-question{margin:10px 0}
+    .worksheet{font-size:10.5pt;line-height:1.38}.worksheet-purpose{font-weight:650;margin-bottom:7px}.worksheet-instructions,.worksheet-date{font-size:9pt;margin:7px 0}.worksheet-reading{padding:8px 10px;border:1px solid #aaa;background:#f5f7f7;font-size:9pt;margin:9px 0}.worksheet-question{margin:12px 0;break-inside:avoid}.worksheet-question h2{font-size:10.5pt;margin:0 0 4px}.worksheet-hint{font-size:9pt;margin:0 0 6px;color:#3b4650}.worksheet-answer{min-height:82px;border:1px solid #aaa;border-radius:3px;padding:8px;background:repeating-linear-gradient(white,white 23px,#e6e6e6 24px);overflow-wrap:anywhere}.worksheet-answer p{margin:0;background:white;white-space:pre-wrap}.worksheet-context{font-size:9pt;padding:7px;border-left:2px solid #777;margin:6px 0}.worksheet-sources{font-size:8pt;border-top:1px solid #888;padding-top:7px;margin-top:14px;break-inside:avoid}.worksheet-sources p{margin:4px 0}.worksheet-sources a{color:inherit}
+    .worksheet-guidance{font-size:8.5pt;line-height:1.25;margin:2px 0 4px}.worksheet-guidance p{margin:2px 0;white-space:normal}.worksheet-example{color:#33434d}.worksheet[data-question-count="2"] .worksheet-answer{min-height:120px}.worksheet[data-question-count="4"] .worksheet-answer{min-height:54px}.worksheet[data-question-count="5"] .worksheet-answer,.worksheet[data-question-count="6"] .worksheet-answer,.worksheet[data-question-count="7"] .worksheet-answer,.worksheet[data-question-count="8"] .worksheet-answer{min-height:46px}.worksheet[data-question-count="4"] .worksheet-question,.worksheet[data-question-count="5"] .worksheet-question{margin:8px 0}.worksheet[data-question-count="5"] .worksheet-question h2{font-size:10.5pt}.worksheet[data-question-count="5"] .worksheet-guidance{font-size:8pt}
+    .worksheet-document:has(.worksheet[data-question-count="5"]) h1{margin:6px 0}.worksheet[data-question-count="5"] .worksheet-answer{min-height:40px}.worksheet[data-question-count="5"] .worksheet-question{margin:4px 0}.worksheet[data-question-count="5"] .worksheet-reading{padding:5px 8px;margin:6px 0}.worksheet[data-question-count="5"] .worksheet-sources{margin-top:8px;padding-top:5px}
+    @page{size:letter;margin:12mm 14mm 14mm}@media print{body{margin:0;padding:0;max-width:none;color:#000}.print-footer{display:block;border-top:1px solid #000;margin-top:3mm;padding:2mm 0;font-size:8pt;font-weight:700;white-space:normal}a{color:#000;text-decoration:underline}.document-section>.audience{display:none}.document-section:has(.worksheet)>h2{font-size:14pt;margin:10px 0}.document-section:has(.worksheet)>p{font-size:9pt;margin:6px 0}}
+    </style></head><body class="${worksheetDocument ? "worksheet-document" : ""}"><table class="print-page-frame"><thead><tr><td><div class="audience">${e(label)}</div></td></tr></thead><tbody><tr><td><p class="metadata">OPEN ICAP${year ? ` · ${e(year)}` : ""} · Prepared ${e(prepared)}</p><h1>${e(title)}</h1>${body}</td></tr></tbody><tfoot><tr><td><footer class="print-footer">${e(label)} · OPEN ICAP${year ? ` · ${e(year)}` : ""}</footer></td></tr></tfoot></table></body></html>`;
+}
+
+function resourceBody(resource, values = {}, mode = "blank", activity = null) {
+  return renderWorksheetBody(resource, { context: values, mode, date: activity?.date || "", answers: activity && (activity.shareResponses || resource.audience === "staff") ? activity.responses : {} });
+}
+
+export function exportResource(resourceId, resourceVersion = "") {
+  const resource = findResource(resourceId, resourceVersion);
+  if (!resource) throw Error("Choose an available ICAP resource.");
+  return { html: documentPage(resource.title, resource.audience, resourceBody(resource)), audienceLabel: documentAudiences[resource.audience] };
+}
+
+export function validateDocumentOptions({ audience = "student", documentType = "plan", mode = "completed", resourceId = "annual-reflection", resourceVersion = "", activityId = "" } = {}) {
+  if (!["student", "staff", "transfer", "record"].includes(audience) || !["plan", "annual", "resource", "packet"].includes(documentType) || !["blank", "completed"].includes(mode)) throw Error("Choose a supported document and version.");
+  if (["transfer", "record"].includes(audience) && (documentType !== "plan" || mode !== "completed")) throw Error("Transfer and full-record exports use their own document format.");
+  if (audience === "student" && ["resource", "packet"].includes(documentType) && findResource(resourceId, resourceVersion)?.audience !== "student") throw Error("Choose a resource intended for review with students.");
+  if (audience === "staff" && (documentType !== "resource" || findResource(resourceId, resourceVersion)?.audience !== "staff")) throw Error("Choose a staff worksheet for a staff document.");
+  if (typeof resourceVersion !== "string" || typeof activityId !== "string" || activityId.length > 80) throw Error("Choose a valid worksheet version and record.");
+  return { audience, documentType, mode, resourceId, resourceVersion, activityId };
+}
+
+export function exportStudent(s, options = {}) {
+  const { audience, documentType, mode, resourceId, resourceVersion, activityId } = validateDocumentOptions(options);
+  if (audience === "record") throw Error("Full records require the authenticated staff-review export.");
+  const { recipient = "", purpose = "", basis = "" } = options;
+  const e = escapeHtml;
+  const common = Object.fromEntries(["name", "grade", "school", "year", "goal", "benchmark", "studentVoice", "nextStep", "annualDate", "annualChanges"].map((key) => [key, s[key]]));
+  const identity = documentType === "resource" ? `<p>${e(s.name)} · ${e(s.school)} · Grade ${e(s.grade)} · ${e(s.year)} · School contact: ${e(s.owner)}</p>` : `<p>${e(s.name)} · ${e(s.school)} · Grade ${e(s.grade)} · ${e(s.year)}</p><p>School contact: ${e(s.owner)}</p>`;
+  const response = (heading, value, fallback) => `<h2>${heading}</h2>${mode === "blank" ? '<div class="answer"></div>' : `<p>${e(value || fallback)}</p>`}`;
+  const plan = response("Where I want to go", common.goal, "Discuss your next goal with your advisor.") + response("My next benchmark", common.benchmark, "Set a benchmark with your advisor.") + response("My perspective", common.studentVoice, "Ready to add during your next conversation.") + response("My next step", common.nextStep, "Schedule a planning conversation.");
+  const annual = response("Review date", common.annualDate, "Not recorded") + response("Participants, progress, goal changes and course decisions", common.annualChanges, "Ready to discuss during the annual review.") + response("Agreed next step", common.nextStep, "Agree on a next step together.");
+  const activity = activityId ? (s.learningActivities || []).find((item) => item.id === activityId) : null;
+  if (activityId && (!activity || activity.resourceId !== resourceId || (resourceVersion && activity.resourceVersion !== resourceVersion) || audience !== findResource(activity?.resourceId, activity?.resourceVersion)?.audience || !["resource", "packet"].includes(documentType))) throw Error("Choose a worksheet recorded in this student’s portfolio.");
+  const resource = findResource(resourceId, activity?.resourceVersion || resourceVersion);
+  if (["resource", "packet"].includes(documentType) && (resource?.audience !== audience || (audience === "student" && activity && mode === "completed" && !activity.shareResponses))) throw Error("Review and approve this worksheet’s responses for a student handout, or choose a blank worksheet.");
+  const titles = { plan: "Student planning summary", annual: "Annual review", resource: resource?.title, packet: "Student meeting packet" };
+  let title = audience === "transfer" ? "Portfolio transfer index" : titles[documentType];
+  if (mode === "blank") title += " · Blank worksheet";
+  const graduation = mode === "completed" && s.readiness ? `<h2>Graduation demonstrations</h2><p>Reading, Writing and Communicating: ${e(s.readiness.rwc?.option || "Planning in progress")} · ${e(s.readiness.rwc?.status || "Planned")}<br>Mathematics: ${e(s.readiness.math?.option || "Planning in progress")} · ${e(s.readiness.math?.status || "Planned")}</p>` : "";
+  const worksheetIdentity = `<p>${e(s.name)} · ${e(s.school)} · Grade ${e(s.grade)} · ${e(s.year)} · School contact: ${e(s.owner)}</p>`;
+  const section = (heading, body) => `<section class="document-section"><div class="audience">${e(documentAudiences.student)}</div><h2>${e(heading)}</h2>${body.includes('class="worksheet"') ? worksheetIdentity : identity}${body}</section>`;
+  let body = identity;
+  if (documentType === "packet") body = section("Student plan", plan + graduation) + section("Annual review", annual) + section(resource.title, resourceBody(resource, common, mode, activity));
+  else if (documentType === "annual") body += annual;
+  else if (documentType === "resource") body += resourceBody(resource, common, mode, activity);
+  else body += plan + response("Latest annual review", `${common.annualDate || "Not recorded"}${common.annualChanges ? " · " + common.annualChanges : ""}`, "Not recorded");
+  if (documentType === "plan") body += graduation;
   if (audience === "transfer") {
-    html += `<h2>Evidence location index</h2><p>This index must travel with the approved evidence or access arrangements; it is not a complete portfolio by itself.</p><table><tr><th>Component</th><th>Location / custodian</th><th>Review</th></tr>${requirements.map((r) => `<tr><td>${e(r.title)} (§${e(r.cite)})</td><td>${e(s.reviews[r.id].reference)}<br>${e(s.reviews[r.id].custodian)}</td><td>${e(currentStatus(s.reviews[r.id]))}</td></tr>`).join("")}</table><h2>Transfer controls</h2><p>Recipient: ${e(recipient)}<br>Purpose: ${e(purpose)}<br>Basis recorded: ${e(basis)}</p>`;
+    body += `<h2>Evidence location index</h2><p>This index must travel with the approved evidence or access arrangements; it is not a complete portfolio by itself.</p><table><thead><tr><th>Component</th><th>Location / custodian</th><th>Review</th></tr></thead><tbody>${requirements.map((r) => `<tr><td>${e(r.title)} (§${e(r.cite)})</td><td>${e(s.reviews[r.id].reference)}<br>${e(s.reviews[r.id].custodian)}</td><td>${e(currentStatus(s.reviews[r.id]))}</td></tr>`).join("")}</tbody></table><h2>Transfer controls</h2><p>Recipient: ${e(recipient)}<br>Purpose: ${e(purpose)}<br>Basis recorded: ${e(basis)}</p>`;
   }
-  if (s.readiness) {
-    html += `<h2>Graduation demonstrations</h2><p>Reading, Writing and Communicating: ${e(s.readiness.rwc.option || "Planning in progress")} · ${e(s.readiness.rwc.status)}<br>Mathematics: ${e(s.readiness.math.option || "Planning in progress")} · ${e(s.readiness.math.status)}</p>`;
-  }
-  html +=
-    "<p><small>Prepared by school staff. This summary supports planning; it is not a diploma, readiness certification or funding determination. Ask the school how to access or correct the underlying education record.</small></p></html>";
-  return { html, data: common };
+  body += documentType === "resource" ? "<p><small>Prepared by school staff. Ask your school about record access or corrections.</small></p>" : "<p><small>Prepared by school staff. This document supports planning; it is not a diploma, readiness certification or funding determination. Ask the school how to access or correct the underlying education record.</small></p>";
+  const audienceLabel = documentAudiences[audience];
+  return { html: documentPage(title, audience, body, { year: s.year }), data: common, audienceLabel };
 }

@@ -18,18 +18,27 @@ import {
   coverage,
   currentStatus,
   exportStudent,
+  validateDocumentOptions,
+  documentAudiences,
   rollPortfolio,
 } from "../public/model.mjs";
 
 import { AI_MODES } from "../public/ai-policy.mjs";
+import { tierReviewError, tierReviewChanged, tierReviewAction } from "../public/tier-policy.mjs";
+import { validateLearningActivities, reconcileLearningActivities } from "../public/learning-policy.mjs";
+import { evidenceDecisionError } from "../public/evidence-review-policy.mjs";
 import { aiAvailability, validateAIRequest, generateAIQuestions, validateSearchRequest, generateSearchAnswer } from "./ai.mjs";
 import { buildSearchContext } from "../public/search-context.mjs";
+import { acceptDemoGroupInvitation } from "./demo-identity.mjs";
+import { demoInvitationsConfigured, createDemoInvitation } from "./demo-invitations.mjs";
+import { demoAIAvailability, demoAIQuota, runDemoAI, pruneDemoAIRateLimits } from "./demo-ai.mjs";
 import { validateReminders } from "../public/reminder-policy.mjs";
 import { reminderPolicy, reminderDeliveryConfigured, sendScheduledReminders } from "./reminders.mjs";
 
 import { listEvidence, uploadEvidence, evidenceContent } from "./evidence.mjs";
 import { DISTRICT_LOGO_MAX_BYTES, checkDistrictLogo } from "../public/district-branding.mjs";
 
+import { invitationRequestLimit, pruneInvitationRateLimits } from "./invitation-security.mjs";
 import { staffSummary, inviteStaff, changeStaff, revokeStaffInvite, acceptStaffInvite, requirePortfolioEdit, checkStaffUpdate, ownershipChanges, isAdmin } from "./staff.mjs";
 
 import { districtLicenseSummary, installDistrictLicense, requireDistrictLicense, districtLicensePermitted, licenseRegistrationURL } from "./license-installation.mjs";
@@ -67,6 +76,8 @@ const actions = new Set([
   "Support progress recorded",
   "WBL record updated",
   "Graduation demonstrations updated",
+  "Learning activity saved",
+  "Learning evidence reviewed",
   ...requirements.map((r) => "Evidence decision: " + r.id),
 ]);
 const memberScope = (m, alias = "s") => scopeFor(m, alias);
@@ -85,6 +96,9 @@ export function validateStudent(raw) {
     ["benchmark", 2000],
     ["tierReason", 2000],
     ["tierReview", 20],
+    ["tierStudentInput", 2000],
+    ["tierReviewedAt", 40],
+    ["tierReviewedBy", 150],
     ["annualDate", 20],
     ["annualChanges", 2000],
     ["studentVoice", 2000],
@@ -181,6 +195,8 @@ export function validateStudent(raw) {
       status: p.status,
     };
   });
+  try { s.learningActivities = validateLearningActivities(raw.learningActivities); }
+  catch (error) { fail(400, error.message); }
   s.wbl = raw.wbl
     ? {
         term: textField(raw.wbl.term, "term", 80, true),
@@ -264,7 +280,8 @@ async function authenticate(req, env, db) {
   const staffGrant = await q(db, "SELECT * FROM staff_access WHERE membership_id=?", m.id).first();
   if (staffGrant) {
     if (staffGrant.tenant_id !== m.tenant_id || staffGrant.school_id !== m.school_id || m.role !== "school_admin") fail(403, "Staff scope is unavailable.");
-    m = { ...m, ...staffGrant, id: m.id, role: "staff" };
+    if (!["staff", "school_admin"].includes(staffGrant.role)) fail(403, "Account role is unavailable.");
+    m = { ...m, ...staffGrant, id: m.id, role: staffGrant.role };
   }
   const tenant = await q(
     db,
@@ -437,7 +454,7 @@ async function aiSearch(req, env, db, m, tenant) {
   const answer = await generateSearchAnswer(env, policy.ai_mode, context);
   check(await accountPolicy(db, tenant.id));
   // Queries and answers are intentionally absent from persistent logs/audits.
-  return response({ answer, facts: context.facts, individual: context.individual, matches: context.matches, sources: context.sources, page: context.page,
+  return response({ answer, aliases: context.aliases, facts: context.facts, individual: context.individual, matches: context.matches, sources: context.sources, page: context.page,
     mode: policy.ai_mode, version: policy.version });
 }
 async function scopedStudent(db, m, id) {
@@ -614,6 +631,22 @@ export async function route(
     return new Response(null, { status: r.status, headers: r.headers });
   }
   if (req.method !== "GET" && path !== "/api/billing/webhook") sameOrigin(req);
+  if (path === "/api/demo/ai/config" && req.method === "GET")
+    return response({ available: demoAIAvailability(env), quota: await demoAIQuota(req, env), invitationsConfigured: demoInvitationsConfigured(env) });
+  if (path === "/api/demo/invitations" && req.method === "POST") {
+    const sent = await createDemoInvitation(req, env, await bodyJson(req));
+    return response({ invitation: sent.invitation, quota: await demoAIQuota(req, env), message: "Invitation link created. Send it with your email app or copy it to share. You and the invited visitor share one AI group allowance." }, 201, { "Set-Cookie": sent.cookie });
+  }
+  if (path === "/api/demo/invitations/accept" && req.method === "POST") {
+    const data = await bodyJson(req);
+    if (!data || Object.keys(data).some((key) => key !== "token")) fail(400, "Use the invitation link from the email.");
+    const joined = await acceptDemoGroupInvitation(data.token, env);
+    return response({ ok: true }, 200, { "Set-Cookie": joined.cookie });
+  }
+  if (path.startsWith("/api/demo/ai/")) {
+    if (req.method !== "POST") fail(405, "Method not allowed.");
+    return response(await runDemoAI(req, env, path.slice("/api/demo/ai/".length)));
+  }
   if (path === "/api/config" && req.method === "GET")
     return response({
       sso: Boolean(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD),
@@ -686,6 +719,8 @@ export async function route(
         requests: await requestList(db, m),
       });
     if (path === "/api/account/staff/invitations" && req.method === "POST") {
+      if (!isAdmin(m)) fail(403, "Administrator access is required to invite users.");
+      await invitationRequestLimit(req, db, m, env);
       await inviteStaff(db, m, env, await bodyJson(req));
       return response({ account: await accountSummary(db, m, tenant, env), audit: await auditList(db, m) }, 201);
     }
@@ -955,13 +990,15 @@ export async function route(
       const row = await scopedStudent(db, m, exportMatch[1]);
       const d = await bodyJson(req);
       if (
-        !["student", "transfer", "record"].includes(d.audience) ||
+        !["student", "staff", "transfer", "record"].includes(d.audience) ||
         !["parent_eligible", "school_official", "transfer", "consent"].includes(
           d.basis,
         ) ||
         !d.verified
       )
         fail(400, "Verify the audience, recipient and disclosure basis.");
+      try { Object.assign(d, validateDocumentOptions(d)); }
+      catch (error) { fail(400, error.message); }
       d.recipient = textField(d.recipient, "recipient", 300, true);
       d.purpose = textField(d.purpose, "purpose", 300, true);
       let html;
@@ -990,8 +1027,9 @@ export async function route(
         );
         html = JSON.stringify(
           {
+            audienceLabel: documentAudiences.staff,
             notice:
-              "Staff review required before disclosure. Includes staff notes and record history. Obtain referenced evidence separately from its approved custodian. Review third-party information and applicable redactions with the school records officer.",
+              "This handling label does not limit student or parent access rights. Staff review required before disclosure. Includes staff notes and record history. Obtain referenced evidence separately from its approved custodian. Review third-party information and applicable redactions with the school records officer.",
             student: JSON.parse(row.payload),
             evidence: await all(q(db, "SELECT id,student_id,requirement_id,academic_year,filename,content_type,byte_size,sha256,note,uploaded_by,uploader_name,created_at FROM evidence_documents WHERE tenant_id=? AND student_id=? ORDER BY created_at", m.tenant_id, row.id)),
             versions: versions.map((v) => ({
@@ -1026,7 +1064,10 @@ export async function route(
           null,
           2,
         );
-      } else html = exportStudent(exportPayload, d).html;
+      } else {
+        try { html = exportStudent(exportPayload, d).html; }
+        catch (error) { fail(400, error.message); }
+      }
       await db.batch([
         q(
           db,
@@ -1049,7 +1090,7 @@ export async function route(
           row.school_id,
           m.id,
           m.name,
-          "Document prepared: " + d.audience,
+          "Document prepared: " + d.audience + " / " + d.documentType + " / " + d.mode,
           row.id,
         ),
       ]);
@@ -1142,6 +1183,21 @@ export async function route(
       if (!isAdmin(m)) fail(403, "Administrators create student records.");
       const { student: raw } = await bodyJson(req);
       const s = validateStudent(raw);
+      for (const requirement of requirements) {
+        const error = evidenceDecisionError(s.reviews[requirement.id]);
+        if (error) fail(400, error);
+      }
+      if (s.learningActivities.length) fail(400, "Create the portfolio before adding worksheets.");
+      // New portfolios start with universal access. Higher initial support
+      // requires the same staff rationale and student participation as a review.
+      s.tierReviewedAt = "";
+      s.tierReviewedBy = "";
+      if (s.tier !== 1) {
+        const error = tierReviewError(s);
+        if (error) fail(400, error);
+        s.tierReviewedAt = new Date().toISOString();
+        s.tierReviewedBy = m.name;
+      }
       const school = await schoolFor(db, m, s.school);
       s.version = 1;
       if (
@@ -1216,8 +1272,31 @@ export async function route(
         !actions.has(data.action)
       )
         fail(400, "Invalid record update.");
+      if (data.version !== row.version) fail(409, "Another administrator changed this record. Reload before saving.");
       const old = validateStudent(JSON.parse(row.payload));
+      const learningChanged = JSON.stringify(s.learningActivities) !== JSON.stringify(old.learningActivities);
+      if (learningChanged && !["Learning activity saved", "Learning evidence reviewed"].includes(data.action)) fail(400, "Use the worksheet workflow to update learning records.");
+      try { reconcileLearningActivities(old.learningActivities, s.learningActivities, { action: data.action, actor: m.name, timestamp: new Date().toISOString() }); }
+      catch (error) { fail(400, error.message); }
+      // Every referenced upload must belong to this authenticated district,
+      // student and portfolio year. Known document IDs are never authorization.
+      for (const documentId of new Set(s.learningActivities.flatMap((activity) => activity.documentIds))) {
+        const document = await q(db, "SELECT id FROM evidence_documents WHERE tenant_id=? AND student_id=? AND academic_year=? AND id=?", m.tenant_id, row.id, s.year, documentId).first();
+        if (!document) fail(400, "Choose evidence from this student’s current portfolio year.");
+      }
+      // Reviewer and timestamp always come from the authenticated server.
+      s.tierReviewedAt = old.tierReviewedAt;
+      s.tierReviewedBy = old.tierReviewedBy;
       checkStaffUpdate(m, old, s);
+      if (data.action === "Support tier reviewed") {
+        requirePortfolioEdit(m, old);
+        const error = tierReviewError(s);
+        if (error) fail(400, error);
+        s.tierReviewedAt = new Date().toISOString();
+        s.tierReviewedBy = m.name;
+      } else if (tierReviewChanged(old, s)) {
+        fail(400, "Use Review tier to record and approve a support tier decision.");
+      }
       const ownerEvents = ownershipChanges(old, s);
       const school = await schoolFor(db, m, s.school);
       if (school !== row.school_id)
@@ -1228,6 +1307,8 @@ export async function route(
       for (const r of requirements) {
         const a = s.reviews[r.id],
           b = old.reviews[r.id];
+        const explanationError = evidenceDecisionError(a, b, { reaffirm: data.action === "Evidence decision: " + r.id || (r.id === "annual" && data.action === "Annual review recorded") });
+        if (explanationError) fail(400, explanationError);
         if (a.revision < b.revision)
           fail(409, "Evidence revisions cannot move backward.");
         const changed = a.reference !== b.reference || a.date !== b.date;
@@ -1280,7 +1361,7 @@ export async function route(
           school,
           m.id,
           m.name,
-          [data.action, ...ownerEvents].join("; "),
+          [data.action === "Support tier reviewed" ? tierReviewAction(old, s) : data.action, ...ownerEvents].join("; "),
           m.tenant_id,
           s.id,
           mutation,
@@ -1330,6 +1411,7 @@ export async function route(
             c.total,
             c.excluded,
             s.tier,
+            documentAudiences.staff,
           ];
         });
       await audit(db, m, "Progress report exported");
@@ -1343,6 +1425,7 @@ export async function route(
       "/": "/index.html",
       "/app": "/app.html",
       "/demo": "/demo.html",
+      "/demo-join": "/demo-join.html",
       "/login": "/login.html",
       "/join": "/join.html",
       "/license": "/license.html",
@@ -1356,6 +1439,8 @@ export async function route(
 }
 export default {
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(pruneDemoAIRateLimits(env));
+    ctx.waitUntil(pruneInvitationRateLimits(env));
     ctx.waitUntil(sendScheduledReminders(env, new Date(event.scheduledTime)).then((result) => {
       if (result.failed) throw new Error("Some assigned staff reminders could not be delivered; the next hourly run will retry.");
     }));
@@ -1372,6 +1457,7 @@ export default {
               : "The request could not be completed. Contact your district administrator.",
         },
         err instanceof HttpError ? err.status : 500,
+        err instanceof HttpError && Number.isSafeInteger(err.retryAfter) ? { "Retry-After": String(err.retryAfter) } : {},
       );
     }
   },

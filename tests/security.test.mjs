@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker, { route, validateStudent, entitled } from "../src/worker.mjs";
 import {
@@ -15,27 +15,24 @@ import {
   coverage,
   exportStudent,
   applicableRequirements,
+  schools,
 } from "../public/model.mjs";
 import { D1Adapter } from "./d1-adapter.mjs";
 import { defaultReminders } from "../public/reminder-policy.mjs";
+import { findResource } from "../public/resource-catalog.mjs";
+import { newLearningActivity } from "../public/learning-policy.mjs";
 const origin = "https://icap.test";
 async function setup(role = "district_admin") {
   const sql = new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON");
+  for (const migration of readdirSync(new URL('../drizzle/', import.meta.url)).filter((file) => file.endsWith('.sql')).sort()) {
+    sql.exec(readFileSync(new URL('../drizzle/' + migration, import.meta.url), 'utf8'));
+  }
   sql.exec(
-    readFileSync(
-      new URL("../drizzle/0000_initial.sql", import.meta.url),
-      "utf8",
-    ),
+    "INSERT INTO tenants(id,name,edition) VALUES('a','District A','self_hosted'),('b','District B','self_hosted'); INSERT INTO schools(id,tenant_id,name) VALUES('a1','a','TEST-SCHOOL-1'),('a2','a','TEST-SCHOOL-2'),('b1','b','Other District High');",
   );
-  sql.exec(readFileSync(new URL("../drizzle/0001_account_settings.sql", import.meta.url), "utf8"));
-  sql.exec(readFileSync(new URL("../drizzle/0002_reminders.sql", import.meta.url), "utf8"));
-  sql.exec(readFileSync(new URL("../drizzle/0003_evidence_documents.sql", import.meta.url), "utf8"));
-  sql.exec(readFileSync(new URL("../drizzle/0004_district_branding.sql", import.meta.url), "utf8"));
-  sql.exec(readFileSync(new URL("../drizzle/0005_staff_access.sql", import.meta.url), "utf8"));
-  sql.exec(
-    "INSERT INTO tenants(id,name,edition) VALUES('a','District A','self_hosted'),('b','District B','self_hosted'); INSERT INTO schools(id,tenant_id,name) VALUES('a1','a','Aspen Ridge High'),('a2','a','Mesa Valley High'),('b1','b','Other District High');",
-  );
+  sql.prepare("UPDATE schools SET name=? WHERE id='a1'").run(schools[0]);
+  sql.prepare("UPDATE schools SET name=? WHERE id='a2'").run(schools[1]);
   sql
     .prepare(
       "INSERT INTO memberships(id,tenant_id,subject,name,role,school_id) VALUES(?,?,?,?,?,?)",
@@ -88,6 +85,74 @@ function insert(sql, tenant, school, s) {
     )
     .run(s.id, tenant, school, JSON.stringify(s), "seed-" + s.id);
 }
+test("worksheet edits, handwritten uploads and shared artifacts stay scoped to the student, year and district", async () => {
+  const { sql, call } = await setup();
+  const student = fixtures()[0], resource = findResource("career-conversation");
+  insert(sql, "a", "a1", student);
+  insert(sql, "b", "b1", { ...structuredClone(student), name: "OTHER-DISTRICT", school: "Other District High" });
+  const activity = newLearningActivity(resource, { id: "worksheet-1", date: "2026-11-30", owner: student.owner });
+  activity.responses[findResource(activity.resourceId,activity.resourceVersion).questions[0].id] = "The student described a practical interest in repairing equipment.";
+  activity.status = "Recorded"; activity.reference = "Worksheet responses in this portfolio"; activity.evidenceDate = activity.date;
+  student.learningActivities = [activity];
+  const save = async (value, version, action = "Learning activity saved") => call(`/api/students/${student.id}`, { method: "PUT", body: { student: value, version, action } });
+  let response = await save(student, 1);
+  assert.equal(response.status, 200, await response.clone().text());
+  let saved = (await response.json()).student;
+  assert.equal(saved.learningActivities[0].resourceVersion, resource.version);
+  assert.ok(!JSON.parse(sql.prepare("SELECT payload FROM students WHERE tenant_id='b'").get().payload).learningActivities);
+  saved.learningActivities[0].reviews.SA1.status = "Supports this element";
+  saved.learningActivities[0].reviews.SA1.reason = "The reflection names an interest and explains a reason for exploring it.";
+  saved.learningActivities[0].reviews.SA1.reviewer = "FORGED";
+  response = await save(saved, 2, "Learning evidence reviewed");
+  assert.equal(response.status, 200, await response.clone().text());
+  saved = (await response.json()).student;
+  assert.equal(saved.learningActivities[0].reviews.SA1.reviewer, "Administrator");
+  assert.equal(saved.learningActivities[0].reviews.PA1.status, "Needs review");
+  const uploadForm = evidenceFormFor(saved, { requirement: "" }); uploadForm.append("activity_id", "worksheet-1");
+  response = await call(`/api/students/${student.id}/evidence`, { method: "POST", body: uploadForm });
+  assert.equal(response.status, 201, await response.clone().text());
+  const upload = await response.json(); saved = upload.student;
+  assert.ok(saved.learningActivities[0].documentIds.includes(upload.document.id));
+  assert.equal(saved.learningActivities[0].reviews.SA1.status, "Needs review");
+  assert.equal(saved.learningActivities[0].revision, 2);
+  // A second claim can reuse the same immutable upload without copying it.
+  const another = newLearningActivity(findResource("employability-practice"), { id: "worksheet-2", date: activity.date, owner: student.owner });
+  another.documentIds = [upload.document.id]; saved.learningActivities.push(another);
+  response = await save(saved, saved.version);
+  assert.equal(response.status, 200, await response.clone().text());
+  saved = (await response.json()).student;
+  const bad = structuredClone(saved); bad.learningActivities[1].documentIds = ["known-document-in-another-district"];
+  sql.prepare("INSERT INTO evidence_documents(id,tenant_id,student_id,requirement_id,academic_year,filename,content_type,byte_size,sha256,note,uploaded_by,uploader_name,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").run("known-document-in-another-district", "b", student.id, null, student.year, "PRIVATE.pdf", "application/pdf", 5, "hash", "", "other", "Other", "2026-11-30");
+  response = await save(bad, saved.version);
+  assert.equal(response.status, 400);
+  assert.ok(!(await response.text()).includes("PRIVATE.pdf"));
+  const otherSchool = { ...fixtures()[1], school: schools[1] }; insert(sql, "a", "a2", otherSchool);
+  sql.exec("UPDATE memberships SET role='school_admin',school_id='a1' WHERE id='admin'");
+  assert.equal((await call(`/api/students/${otherSchool.id}`, { method: "PUT", body: { student: { ...otherSchool, learningActivities: [another] }, version: 1, action: "Learning activity saved" } })).status, 404);
+  const wrongActivity = evidenceFormFor(saved, { requirement: "" }); wrongActivity.append("activity_id", "another-students-worksheet");
+  assert.equal((await call(`/api/students/${student.id}/evidence`, { method: "POST", body: wrongActivity })).status, 400);
+  const stale = structuredClone(saved); stale.learningActivities[0].documentIds = [upload.document.id];
+  sql.prepare("UPDATE evidence_documents SET academic_year='2025–26' WHERE tenant_id='a' AND id=?").run(upload.document.id);
+  assert.equal((await save(stale, saved.version)).status, 400);
+  assert.ok(sql.prepare("SELECT COUNT(*) n FROM student_versions WHERE tenant_id='a'").get().n >= 4);
+});
+
+test("worksheet exports require the current student's selected record and staff-approved student responses", async () => {
+  const { sql, call } = await setup();
+  const student = fixtures()[0], resource = findResource("self-advocacy");
+  const activity = newLearningActivity(resource, { id: "private-worksheet", date: "2026-11-30", owner: student.owner });
+  activity.responses[findResource(activity.resourceId,activity.resourceVersion).questions[0].id] = "PRIVATE-WORKSHEET-RESPONSE";
+  student.learningActivities = [activity]; insert(sql, "a", "a1", student);
+  const body = { audience: "student", documentType: "resource", mode: "completed", resourceId: resource.id, resourceVersion: resource.version, activityId: activity.id, recipient: "Verified student", purpose: "Planning meeting", basis: "parent_eligible", verified: true };
+  assert.equal((await call(`/api/exports/${student.id}`, { method: "POST", body })).status, 400);
+  const blank = await call(`/api/exports/${student.id}`, { method: "POST", body: { ...body, mode: "blank" } });
+  assert.equal(blank.status, 200); assert.ok(!(await blank.text()).includes("PRIVATE-WORKSHEET-RESPONSE"));
+  student.learningActivities[0].shareResponses = true;
+  sql.prepare("UPDATE students SET payload=? WHERE tenant_id='a' AND id=?").run(JSON.stringify(student), student.id);
+  const output = await call(`/api/exports/${student.id}`, { method: "POST", body });
+  assert.equal(output.status, 200); assert.match((await output.json()).html, /PRIVATE-WORKSHEET-RESPONSE/);
+  assert.equal((await call(`/api/exports/${student.id}`, { method: "POST", body: { ...body, activityId: "unknown" } })).status, 400);
+});
 test("only district administrators can save reminder policy; versions, schools and audits are district scoped", async () => {
   const { sql, call } = await setup();
   const initial = await (await call("/api/account")).json();
@@ -212,7 +277,7 @@ test("school administrator cannot access or move records across schools", async 
     ).status,
     404,
   );
-  const moved = { ...a, school: "Mesa Valley High" };
+  const moved = { ...a, school: schools[1] };
   assert.equal(
     (
       await call("/api/students/" + a.id, {
@@ -265,6 +330,67 @@ test("optimistic writes preserve prior versions and audit only successful update
     1,
   );
 });
+test("tier reviews require explicit approval, capture authenticated provenance and retain successful decisions only", async () => {
+  const { sql, call } = await setup();
+  const s = fixtures()[0];
+  insert(sql, "a", "a1", s);
+  const decision = { ...s, tier: 2, tierReason: "Additional pathway advising requested", tierStudentInput: "Student requested a small-group check-in", tierReview: "2026-12-15", tierReviewedBy: "Forged reviewer", tierReviewedAt: "2000-01-01T00:00:00Z" };
+  const save = (student, action = "Support tier reviewed", version = 1) => call("/api/students/" + s.id, { method: "PUT", body: { student, action, version } });
+  assert.equal((await save(decision, "Plan updated")).status, 400);
+  for (const key of ["tierReason", "tierStudentInput", "tierReview"])
+    assert.equal((await save({ ...decision, [key]: " " })).status, 400, key);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM audit_events").get().n, 0);
+  const response = await save(decision);
+  assert.equal(response.status, 200, await response.clone().text());
+  const saved = (await response.json()).student;
+  assert.equal(saved.tierReviewedBy, "Administrator");
+  assert.ok(Date.now() - Date.parse(saved.tierReviewedAt) < 10000);
+  assert.equal(saved.tierStudentInput, decision.tierStudentInput);
+  const event = sql.prepare("SELECT * FROM audit_events").get();
+  assert.equal(event.action, "Support tier reviewed: Tier 1 → Tier 2");
+  assert.equal(event.actor_id, "admin");
+  assert.equal(event.tenant_id, "a");
+  assert.equal(event.student_id, s.id);
+  assert.equal((await save(decision)).status, 409);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM audit_events").get().n, 1);
+  const retained = await save(saved, "Support tier reviewed", 2);
+  assert.equal(retained.status, 200);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM audit_events WHERE action='Support tier reviewed: Tier 2 retained'").get().n, 1);
+  const latest = (await retained.json()).student;
+  const unrelated = await save({ ...latest, nextStep: "Continue advising", tierReviewedBy: "Forged", tierReviewedAt: "2000-01-01" }, "Plan updated", 3);
+  assert.equal(unrelated.status, 200);
+  const unchanged = (await unrelated.json()).student;
+  assert.equal(unchanged.tierReviewedBy, latest.tierReviewedBy);
+  assert.equal(unchanged.tierReviewedAt, latest.tierReviewedAt);
+  const history = sql.prepare("SELECT payload FROM student_versions WHERE student_id=? AND version=2").get(s.id);
+  assert.equal(JSON.parse(history.payload).tierStudentInput, decision.tierStudentInput);
+});
+
+test("tier review updates remain school and district scoped, including shared student IDs", async () => {
+  const { sql, call } = await setup("school_admin");
+  const s = fixtures()[0];
+  insert(sql, "a", "a1", s);
+  insert(sql, "b", "b1", { ...s, school: "Other District High", tier: 3 });
+  const otherSchool = { ...fixtures()[1], school: schools[1] };
+  insert(sql, "a", "a2", otherSchool);
+  const decision = { ...s, tier: 2, tierReason: "Advising requested", tierStudentInput: "Input pending; counselor will meet with student next week", tierReview: "2026-12-15" };
+  const update = (id, student) => call("/api/students/" + id, { method: "PUT", body: { student, action: "Support tier reviewed", version: 1 } });
+  assert.equal((await update(otherSchool.id, { ...decision, id: otherSchool.id })).status, 404);
+  assert.equal((await update(s.id, decision)).status, 200);
+  assert.equal(JSON.parse(sql.prepare("SELECT payload FROM students WHERE tenant_id='b' AND id=?").get(s.id).payload).tier, 3);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM audit_events WHERE tenant_id='b'").get().n, 0);
+});
+
+test("new targeted portfolios require a staff decision and cannot forge review provenance", async () => {
+  const { call } = await setup();
+  const student = { ...emptyStudent({ id: "new-tier", name: "Student", school: schools[0], grade: 10, owner: "Administrator" }), tier: 2 };
+  const create = (s) => call("/api/students", { method: "POST", body: { student: s } });
+  assert.equal((await create(student)).status, 400);
+  const response = await create({ ...student, tierStudentInput: "Student requested advising", tierReview: "2026-12-15", tierReviewedBy: "Forged" });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).student.tierReviewedBy, "Administrator");
+});
+
 test("requirement completion dates persist only within authorized student scope", async () => {
   const { sql, call } = await setup("school_admin");
   const s = fixtures()[0];
@@ -274,6 +400,7 @@ test("requirement completion dates persist only within authorized student scope"
   insert(sql, "a", "a1", s);
   insert(sql, "b", "b1", other); // Same student ID in a separate district.
   s.reviews.career.due = "2026-11-30";
+  s.reviews.career.reason = "Staff checked the recorded exploration, written goal and yearly benchmark.";
   const response = await call("/api/students/" + s.id, {
     method: "PUT", body: { student: s, version: 1, action: "Evidence decision: career" },
   });
@@ -312,6 +439,7 @@ test("student-facing summaries escape text and omit restricted fields", () => {
   const s = fixtures()[0];
   s.name = "<script>alert(1)</script>";
   s.tierReason = "PRIVATE-TIER-RATIONALE";
+  s.tierStudentInput = "PRIVATE-TIER-PARTICIPATION";
   s.reviews.career.reason = "PRIVATE-REVIEW-NOTE";
   s.supports = [{ progress: "PRIVATE-SUPPORT-NOTE" }];
   const doc = exportStudent(s).html;
@@ -429,7 +557,7 @@ test("seat capacity is enforced on record creation, self-hosted edition bypasses
     emptyStudent({
       id,
       name: id,
-      school: "Aspen Ridge High",
+      school: schools[0],
       owner: "Owner",
       grade: 9,
     });
@@ -590,7 +718,7 @@ test("record deletion respects holds and requests, removes history, and prevents
     1,
   );
   assert.equal(
-    (await call("/api/students", { method: "POST", body: { student: s } }))
+    (await call("/api/students", { method: "POST", body: { student: emptyStudent(s) } }))
       .status,
     409,
   );
@@ -764,7 +892,7 @@ test("Full AI sends only static feature metadata and rejects every narrative or 
     assert.equal(requests.length, 1);
     assert.equal(requests[0].url, "https://api.openai.com/v1/chat/completions");
     assert.deepEqual(Object.keys(requests[0].options.headers).sort(), ["Authorization", "Content-Type"]);
-    assert.equal(requests[0].options.redirect, "error");
+    assert.equal(requests[0].options.redirect, "manual");
     const body = JSON.parse(requests[0].options.body);
     assert.equal(body.store, false);
     assert.equal(body.model, "configured-model");
@@ -860,11 +988,13 @@ test("Full AI search strips PII before provider egress and reconstructs aggregat
     assert.match(result.facts, /Jane Doe/);
     assert.match(result.facts, /Private health/);
     assert.equal(result.matches[0].id, student.id);
+    assert.deepEqual(result.aliases, [{ label: "Student 001", id: student.id }]);
+    assert.equal(JSON.parse(JSON.parse(outbound[0].options.body).messages[1].content).records[0].student, "Student 001");
     for (const secret of ["Jane", "Doe", "jane@example", "303-555", "Private health", "private_jane", "Other District", "Administrator", "Aspen Ridge", "__Host-icap"])
       assert.ok(!outbound[0].options.body.includes(secret), secret);
     assert.deepEqual(Object.keys(outbound[0].options.headers).sort(), ["Authorization", "Content-Type"]);
     assert.equal(JSON.parse(outbound[0].options.body).store, false);
-    assert.equal(outbound[0].options.redirect, "error");
+    assert.equal(outbound[0].options.redirect, "manual");
     assert.equal((await search("How many students are tier 3?")).status, 200);
     const prompt = JSON.parse(JSON.parse(outbound[1].options.body).messages[1].content);
     assert.equal(prompt.aggregates.students, 1, "other district must not enter aggregates");
@@ -878,9 +1008,10 @@ test("Full AI search strips PII before provider egress and reconstructs aggregat
 
 test("Safe AI search receives only authorized school records with no external fallback", async () => {
   const { call, env, sql } = await setup("school_admin");
-  const jane = { ...fixtures()[0], name: "Jane Doe" };
+  const jane = { ...fixtures()[0], name: "Jane Doe", goal: "Private medical and family notes", benchmark: "private@example.test", nextStep: "303-555-0123" };
   insert(sql, "a", "a1", jane);
   insert(sql, "a", "a2", { ...fixtures()[1], name: "Out of Scope Student" });
+  insert(sql, "b", "b1", { ...jane, name: "Other District Same ID", reviews: { ...jane.reviews, career: { status: "pending" } } });
   sql.exec("INSERT INTO account_settings(tenant_id,ai_mode,version,mutation_id,updated_by) VALUES('a','safe',1,'test-policy','admin')");
   env.SAFE_AI_ISOLATION = "no-egress-v1";
   let calls = 0;
@@ -891,8 +1022,11 @@ test("Safe AI search receives only authorized school records with no external fa
     assert.equal(request.headers.get("Cookie"), null);
     const body = await request.json();
     assert.equal(body.max_tokens, 600);
-    assert.match(body.messages[1].content, /Jane Doe/);
-    assert.ok(!JSON.stringify(body).includes("Out of Scope Student"));
+    assert.match(body.messages[1].content, /Student 001/);
+    assert.ok(!JSON.stringify(body).includes("Jane Doe"));
+    assert.ok(JSON.parse(body.messages[1].content).records[0].requirements.length > 0);
+    for (const secret of ["Jane Doe", jane.id, jane.school, jane.owner, "Private medical", "private@example", "303-555", "Out of Scope Student", "Other District Same ID"])
+      assert.ok(!JSON.stringify(body).includes(secret), secret);
     return Response.json({ choices: [{ message: { content: "Check the recorded goal." } }] });
   } };
   const original = globalThis.fetch;
@@ -902,6 +1036,7 @@ test("Safe AI search receives only authorized school records with no external fa
     assert.equal((await invoke(0)).status, 409);
     const result = await (await invoke()).json();
     assert.equal(result.matches.length, 1);
+    assert.deepEqual(result.aliases, [{ label: "Student 001", id: jane.id }]);
     assert.equal(calls, 1);
     env.SAFE_AI.fetch = async () => { throw Error("private provider failed"); };
     assert.equal((await invoke()).status, 503);
@@ -1109,4 +1244,37 @@ test("school administrators can read their district logo but cannot change it", 
   }
   assert.equal((await (await call("/api/account")).json()).logo.version, "logo-one");
   sql.close();
+});
+
+
+test("print documents retain school and district scope for shared IDs and audit only valid output", async () => {
+  const { sql, call } = await setup("school_admin");
+  const student = fixtures()[0];
+  insert(sql, "a", "a1", student);
+  insert(sql, "b", "b1", { ...student, name: "OTHER-DISTRICT-SECRET", annualChanges: "OTHER-DISTRICT-SECRET" });
+  const otherSchool = { ...fixtures()[1], annualChanges: "OTHER-SCHOOL-SECRET" };
+  insert(sql, "a", "a2", otherSchool);
+  const body = { audience: "student", recipient: "Verified student", purpose: "Planning conversation", basis: "parent_eligible", verified: true };
+  for (const documentType of ["plan", "annual", "resource", "packet"]) {
+    const result = await call(`/api/exports/${student.id}`, { method: "POST", body: { ...body, documentType } });
+    assert.equal(result.status, 200);
+    const { html } = await result.json();
+    assert.match(html, /For Review With Students/);
+    assert.ok(!html.includes("OTHER-"));
+    assert.equal((await call(`/api/exports/${otherSchool.id}`, { method: "POST", body: { ...body, documentType } })).status, 404);
+  }
+  for (const invalid of [
+    { documentType: "unknown" }, { mode: "unknown" },
+    { documentType: "resource", resourceId: "review-preparation" },
+    { documentType: "packet", resourceId: "review-preparation" },
+    { audience: "transfer", documentType: "annual" },
+    { audience: "record", mode: "blank" },
+  ]) assert.equal((await call(`/api/exports/${student.id}`, { method: "POST", body: { ...body, ...invalid } })).status, 400);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM disclosure_records").get().n, 4);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action LIKE 'Document prepared:%'").get().n, 4);
+  const record = await (await call(`/api/exports/${student.id}`, { method: "POST", body: { ...body, audience: "record" } })).json();
+  assert.equal(JSON.parse(record.html).audienceLabel, "School Staff Use Only — Do NOT Show to Students");
+  const report = await (await call("/api/reports", { method: "POST", body: {} })).json();
+  assert.equal(report.rows.length, 1);
+  assert.equal(report.rows[0].at(-1), "School Staff Use Only — Do NOT Show to Students");
 });

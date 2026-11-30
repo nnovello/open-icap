@@ -1,0 +1,76 @@
+import { escapeHtml as e, documentAudiences } from "./model.mjs";
+import { findResource, worksheetAIField, resourceCatalog } from "./resource-catalog.mjs";
+import { qualityElement, qualityIndicators } from "./quality-elements.mjs";
+import { guidedArea } from "./guided-entry.mjs";
+import { worksheetSourceLinks, worksheetQuestionGuidance } from "./worksheet-document.mjs";
+import { LEARNING_STATUSES, LEARNING_REVIEW_STATUSES } from "./learning-policy.mjs";
+import { aiSetupMessage } from "./ai-policy.mjs";
+import { resourcesForTopic, matchesWorksheetTopic } from "./resource-library.mjs";
+
+const learningInput = (label, name, value = "", type = "text", max = 300) => `<label>${e(label)}<input name="${e(name)}" type="${e(type)}" value="${e(value)}" maxlength="${max}"></label>`;
+const learningSelect = (label, name, choices, selected) => `<label>${e(label)}<select name="${e(name)}">${choices.map((choice) => `<option ${choice === selected ? "selected" : ""}>${e(choice)}</option>`).join("")}</select></label>`;
+
+export function learningRecords(student, documents, visible, { embedded = false } = {}) {
+  if (!visible) return '<p class="notice">Reveal student information to view or edit saved worksheet responses and learning evidence.</p>';
+  return `<section class="learning-records${embedded ? " learning-records-embedded" : ""}">${embedded ? "" : '<h2>Saved worksheets and learning evidence</h2><p class="source-note">Responses and uploaded pages stay in this portfolio year. Learning-element reviews are separate from documentation coverage. Editing responses or linked evidence requests a fresh learning review.</p>'}${(student.learningActivities || []).map((activity) => {
+    const resource = findResource(activity.resourceId, activity.resourceVersion);
+    if (!resource) return '<p class="form-error">A saved worksheet template is unavailable. Contact your administrator; retain its record.</p>';
+    const uploadIds = new Set(activity.documentIds);
+    const files = documents.filter((document) => uploadIds.has(document.id));
+    return `<article class="panel panel-pad learning-record" data-learning-activity="${e(activity.id)}"><div class="badge-heading"><h3>${e(resource.title)}</h3><span class="status">${e(activity.status)}</span></div><p class="tiny muted">${e(activity.date)} · Template version ${e(activity.resourceVersion)} · Record revision ${e(activity.revision)} · ${e(documentAudiences[resource.audience])}</p><div class="actions"><button type="button" class="btn small" data-action="edit-worksheet" data-id="${e(student.id)}" data-value="${e(activity.id)}">Open / edit worksheet</button><button type="button" class="btn small" data-action="upload-worksheet" data-id="${e(student.id)}" data-value="${e(activity.id)}">Upload completed pages</button>${resource.elements.length ? `<button type="button" class="btn small" data-action="review-learning" data-id="${e(student.id)}" data-value="${e(activity.id)}">Review learning evidence</button>` : ""}<button type="button" class="btn small" data-action="print-worksheet" data-id="${e(student.id)}" data-value="${e(activity.id)}">${resource.audience === "student" ? "Prepare handout" : "Prepare staff worksheet"}</button></div><details><summary>Responses, attachments and review decisions</summary>${resource.questions.map((question) => `<h4>${e(question.text)}</h4><p class="learning-response">${e(activity.responses[question.id] || "No typed response. Check attached handwritten pages when available.")}</p>`).join("")}${files.map((file) => `<div class="actions"><span>${e(file.filename)}</span><button type="button" class="btn small" data-action="evidence-preview" data-id="${e(student.id)}" data-value="${e(file.id)}">Preview pages</button><button type="button" class="btn small" data-action="evidence-download" data-id="${e(student.id)}" data-value="${e(file.id)}">Download</button></div>`).join("")}${!files.length && uploadIds.size ? '<p class="tiny muted">Loading linked evidence, or use Documentation to retry loading it.</p>' : ""}<p><strong>Evidence location:</strong> ${e(activity.reference || (files.length ? "Linked documents in this portfolio" : "Not recorded"))}</p><p><strong>Government references:</strong> ${worksheetSourceLinks(resource)}</p>${resource.elements.map((id) => { const element = qualityElement(id); const review = activity.reviews[id]; return `<div class="learning-decision"><strong>${e(qualityIndicators.find((indicator) => indicator.id === element.indicator).title)} · ${e(element.label)}</strong><p>${e(review.status)}${review.reviewer ? ` · ${e(review.reviewer)} · ${e(review.reviewedAt.slice(0,10))}` : ""}</p><p>${e(review.reason || "No learning evidence explanation recorded.")}</p></div>`; }).join("")}</details></article>`;
+  }).join("") || '<p class="empty">Start a worksheet below, or print a blank copy and add a record when you are ready to upload completed pages.</p>'}</section>`;
+}
+
+export function topicWorksheets(student, topic, documents, visible) {
+  const current = resourcesForTopic(topic, student.grade);
+  const saved = (visible ? student.learningActivities || [] : []).filter((activity) => {
+    const resource = findResource(activity.resourceId, activity.resourceVersion);
+    return resource && matchesWorksheetTopic(resource, topic);
+  });
+  // A saved template stays accessible in its original topic even after its
+  // grade band or the current catalog version changes.
+  const resources = [...current];
+  for (const activity of saved) if (!resources.some((resource) => resource.id === activity.resourceId)) resources.push(findResource(activity.resourceId, activity.resourceVersion));
+  if (!resources.length) return "";
+  return `<section class="topic-worksheets" data-worksheet-topic="${e(topic.id || topic.component || topic.contextKey || topic.domain)}" aria-label="Worksheets for ${e(topic.label || "this topic")}"><h4>Worksheets for this topic</h4>${resources.map((resource) => {
+    const activities = saved.filter((activity) => activity.resourceId === resource.id);
+    const published = resourceCatalog.find((item) => item.id === resource.id);
+    return `<article class="topic-worksheet" data-related-worksheet="${e(resource.id)}"><div class="topic-worksheet-heading"><div><h5>${e(resource.title)}</h5><p class="tiny muted">${e(resource.minutes)} minutes · ${resource.audience === "staff" ? "Staff preparation only" : "For review with students"}</p></div><div class="actions">${published ? `<button type="button" class="btn small" data-action="start-worksheet" data-id="${e(student.id)}" data-resource="${e(resource.id)}">${activities.length && visible ? "Start another copy" : "Start worksheet"}</button><button type="button" class="btn small" data-action="print-resource" data-resource="${e(resource.id)}">Print blank</button>` : ""}</div></div><details class="topic-worksheet-sources"><summary>Official resources</summary><p>${worksheetSourceLinks(resource)}</p></details>${visible && activities.length ? learningRecords({ ...student, learningActivities: activities }, documents, true, { embedded: true }) : ""}</article>`;
+  }).join("")}</section>`;
+}
+
+export function worksheetEditor(activity, resource, documents, ai) {
+  const setup = aiSetupMessage(ai);
+  return `<p class="document-audience">${e(documentAudiences[resource.audience])}</p><p>${e(resource.purpose)}</p><p class="tiny muted">About ${e(resource.minutes)} minutes · ${resource.questions.length} short prompts · Template version ${e(resource.version)}. Choose a topic idea or use your own; a phrase is enough. Examples are made up. “Not sure yet” is welcome. You can leave responses empty when using handwritten pages and upload those pages after saving.</p>${setup ? `<p class="notice" data-worksheet-ai-status role="status">${e(setup)}</p>` : ""}<p>${worksheetSourceLinks(resource)}</p>${resource.reading ? `<p class="notice">${e(resource.reading)}</p>` : ""}<div class="worksheet-editor-meta">${learningInput("Worksheet / conversation date", "worksheetDate", activity.date, "date")}${learningSelect("Worksheet record status", "worksheetStatus", LEARNING_STATUSES, activity.status)}${learningSelect("Context", "worksheetContext", ["Planning conversation", "Reflection after an activity"], activity.context)}</div>${resource.questions.map((question) => {
+    const field = worksheetAIField(resource, question);
+    const guide = { hint: question.hint, example: question.example || question.starter, exampleLabel: question.example ? "Example only · use your own answer" : "Optional answer starter · fill in the blanks", sources: [], questions: ["Use the student’s actual response or a clearly labeled staff paraphrase.", "Do not enter private financial, clinical or account information."] };
+    return `${guidedArea(question.text, field, activity.responses[question.id], false, guide).replace('maxlength="2000"', 'maxlength="1500"').replace('<textarea', worksheetQuestionGuidance(question) + '<textarea')}<button type="button" class="btn small" data-worksheet-starter="${e(question.id)}">Add answer starter</button>`;
+  }).join("")}<details class="worksheet-evidence-fields"><summary>Evidence location and completed uploads</summary><p class="tiny">${e(resource.evidenceNote)}</p>${learningInput("Approved evidence location or record title", "worksheetReference", activity.reference)}${learningInput("Evidence custodian", "worksheetCustodian", activity.custodian, "text", 150)}${learningInput("Evidence date", "worksheetEvidenceDate", activity.evidenceDate, "date")}<fieldset><legend>Link existing documents from this portfolio year</legend>${documents.map((document) => `<label class="checkbox-label"><input type="checkbox" name="worksheetDocument:${e(document.id)}" ${activity.documentIds.includes(document.id) ? "checked" : ""}>${e(document.filename)}</label>`).join("") || '<p class="tiny muted">Save the worksheet, then use Upload completed pages to add a scan or photo.</p>'}</fieldset></details>${resource.audience === "student" ? `<label class="checkbox-label"><input type="checkbox" name="worksheetShare" ${activity.shareResponses ? "checked" : ""}> I reviewed these responses for inclusion in a handout for review with the student. Staff evidence explanations remain excluded.</label>` : '<p class="tiny muted">This staff preparation worksheet cannot be included in a student handout.</p>'}<p class="tiny muted">Saving records the worksheet only. It does not mark learning elements or documentation components reviewed.</p>`;
+}
+
+export function mountWorksheetStarters(form, activity, resource) {
+  for (const button of form.querySelectorAll("[data-worksheet-starter]")) {
+    button.addEventListener("click", () => {
+      const question = resource.questions.find((item) => item.id === button.dataset.worksheetStarter);
+      const field = [...form.querySelectorAll("[data-entry-field]")].find((item) => item.dataset.entryField === worksheetAIField(resource, question));
+      const target = field.querySelector("textarea");
+      const value = target.value ? `${target.value}\n${question.starter}` : question.starter;
+      if (value.length > target.maxLength) return;
+      target.value = value; target.dispatchEvent(new Event("input", { bubbles: true })); target.focus();
+    });
+  }
+}
+
+export function readWorksheetForm(data, activity, resource) {
+  Object.assign(activity, { date: data.worksheetDate, status: data.worksheetStatus, context: data.worksheetContext, responses: Object.fromEntries(resource.questions.map((question) => [question.id, data[worksheetAIField(resource, question)] || ""])), shareResponses: data.worksheetShare === "on", reference: data.worksheetReference || "", custodian: data.worksheetCustodian || "", evidenceDate: data.worksheetEvidenceDate || "", documentIds: Object.keys(data).filter((key) => key.startsWith("worksheetDocument:")).map((key) => key.slice("worksheetDocument:".length)) });
+  if (activity.status === "Recorded" && Object.values(activity.responses).some((value) => value.trim()) && !activity.reference) activity.reference = "Worksheet responses in this portfolio";
+  if (activity.status === "Recorded" && !activity.evidenceDate) activity.evidenceDate = activity.date;
+  return activity;
+}
+
+export function learningReviewFields(activity, resource) {
+  return `<p>Check the responses or uploaded pages before deciding what each element demonstrates. One worksheet can support several claims; decide and explain each separately. These decisions do not change the documentation checklist.</p><p class="tiny">${e(resource.evidenceNote)}</p>${resource.elements.map((id) => {
+    const element = qualityElement(id), review = activity.reviews[id];
+    return `<fieldset class="learning-review-field"><legend>${e(qualityIndicators.find((indicator) => indicator.id === element.indicator).title)} · ${e(element.label)}</legend><h3>${e(element.title)}</h3><p>${e(element.evidence)}</p><ul>${element.questions.map((question) => `<li>${e(question)}</li>`).join("")}</ul>${learningSelect("Decision for this element", "learningDecision:"+id, LEARNING_REVIEW_STATUSES, review.status)}<label>What did you check, and why does it support this decision?<textarea name="learningReason:${e(id)}" maxlength="1000" rows="3">${e(review.reason)}</textarea></label></fieldset>`;
+  }).join("")}`;
+}

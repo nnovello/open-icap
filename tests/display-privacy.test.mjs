@@ -1,8 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDisplayPrivacy } from "../public/display-privacy.mjs";
+import { createDisplayPrivacy, createDisplayPrivacyIdleTimer } from "../public/display-privacy.mjs";
 import { fixtures } from "../public/model.mjs";
 import { aiSearchMarkup } from "../public/ai-search.mjs";
+
+test("visible details hide after ten seconds of mouse inactivity and stay hidden", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const events = new EventTarget();
+  let hidden = 0;
+  const timer = createDisplayPrivacyIdleTimer(events, () => hidden++);
+  t.mock.timers.tick(20_000);
+  assert.equal(hidden, 0, "Hidden mode must not run an idle action");
+  timer.setVisible(true);
+  for (const event of ["mousemove", "mousedown", "wheel"]) {
+    t.mock.timers.tick(9_999);
+    assert.equal(hidden, 0);
+    events.dispatchEvent(new Event(event));
+  }
+  t.mock.timers.tick(9_999);
+  assert.equal(hidden, 0);
+  t.mock.timers.tick(1);
+  assert.equal(hidden, 1);
+  events.dispatchEvent(new Event("mousemove"));
+  t.mock.timers.tick(20_000);
+  assert.equal(hidden, 1, "Mouse activity must never reveal details again");
+  timer.setVisible(true);
+  t.mock.timers.tick(5_000);
+  timer.setVisible(false);
+  t.mock.timers.tick(10_000);
+  assert.equal(hidden, 1, "Manual hiding cancels the pending idle action");
+  timer.setVisible(true);
+  timer.dispose();
+  events.dispatchEvent(new Event("mousemove"));
+  t.mock.timers.tick(10_000);
+  assert.equal(hidden, 1);
+});
 
 test("hidden workspace search never echoes a previous personal query", () => {
   const markup = aiSearchMarkup({ mode: "none" }, "private@example.test", false);
@@ -32,11 +64,12 @@ test("aliases are stable, distinct, and reset to hidden for a new page session",
   assert.equal(records[0].name, "Sofía Martínez");
 });
 
-test("workspace masks student details, preserves staff identities, and gates student edits and exports", async () => {
+test("workspace masks student details, preserves staff identities, and gates student edits and exports", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const students = fixtures().slice(0, 3);
   const secret = "private@example.test · 555-123-4567 · 123 Private Street";
   const student = students[1];
-  for (const key of ["goal", "benchmark", "studentVoice", "nextStep", "annualChanges", "tierReason"])
+  for (const key of ["goal", "benchmark", "studentVoice", "nextStep", "annualChanges", "tierReason", "tierStudentInput"])
     student[key] = secret;
   student.reviews.career.reference = secret;
   student.supports[0].title = secret;
@@ -85,6 +118,7 @@ test("workspace masks student details, preserves staff identities, and gates stu
     assertMasked();
     assert.ok(elements["#root"].innerHTML.includes('aria-label="Account menu. Signed in as Private Administrator, District administrator"'));
     assert.match(elements["#root"].innerHTML, /class="sidebar-school-logo"/);
+    assert.match(elements["#root"].innerHTML, /class="workspace-search-controls">[\s\S]*?class="search-mode [\s\S]*?data-privacy-context="topbar"[\s\S]*?<\/div>\s*<section id="workspace-search-results"/);
     assert.match(elements["#root"].innerHTML, /aria-pressed="false"/);
     assert.match(elements["#root"].innerHTML, /role="tooltip">Click to reveal full student names/);
     for (const page of ["students", "queue", "privacy", "account", "reports"]) {
@@ -117,12 +151,24 @@ test("workspace masks student details, preserves staff identities, and gates stu
       assertMasked();
       click({ action: "close-modal" });
     }
-    click({ action: "toggle-privacy", privacyContext: "portfolio" });
+    click({ action: "toggle-privacy", privacyContext: "topbar" });
     assert.ok(elements["#drawer-root"].innerHTML.includes(student.name));
     assert.ok(elements["#drawer-root"].innerHTML.includes(secret));
     assert.ok(elements["#root"].innerHTML.includes("Private Administrator"));
-    assert.match(elements["#root"].innerHTML, /aria-pressed="true"/);
-    click({ action: "toggle-privacy", privacyContext: "portfolio" });
+    assert.match(elements["#root"].innerHTML, /data-privacy-context="topbar" aria-label="Hide student information" aria-pressed="true"/);
+    click({ action: "toggle-privacy", privacyContext: "topbar" });
+    assertMasked();
+    click({ action: "toggle-privacy", privacyContext: "topbar" });
+    t.mock.timers.tick(9_999);
+    assert.ok(elements["#drawer-root"].innerHTML.includes(student.name));
+    listeners.mousemove();
+    t.mock.timers.tick(9_999);
+    assert.ok(elements["#drawer-root"].innerHTML.includes(student.name));
+    t.mock.timers.tick(1);
+    assertMasked();
+    assert.match(elements["#root"].innerHTML, /data-privacy-context="topbar" aria-label="Reveal student information" aria-pressed="false"/);
+    listeners.mousemove();
+    t.mock.timers.tick(20_000);
     assertMasked();
     assert.equal(student.goal, secret, "Masking must never change original records");
     assert.equal(writes, 0, "No record writes or exports before explicit reveal");

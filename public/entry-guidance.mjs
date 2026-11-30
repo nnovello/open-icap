@@ -83,6 +83,12 @@ export const entryGuides = {
     sources: ["model"],
     questions: ["What opportunity or planning need did staff and the student identify?", "What support is agreed, and why does this level fit?", "What will staff check at the next review?"],
   },
+  tierStudentInput: {
+    hint: "Record the student's perspective and who participated. If student input is pending, explain why and how staff will follow up. Students can request support or a review; authorized staff approve the decision.",
+    example: "Record an actual request for more advising, a preference about how support is delivered, or a plan to invite the student to the next conversation.",
+    sources: ["model", "conversation"],
+    questions: ["What support did the student request or find helpful?", "Who participated in this decision?", "If input is pending, who will follow up and when?"],
+  },
   progress: {
     hint: "Distinguish a planned service from one actually delivered. Describe what happened, progress observed and the next action.",
     example: "For a planned advising meeting, identify its purpose and review date. After it occurs, record the actual conversation and next action.",
@@ -99,7 +105,7 @@ export const entryGuides = {
 
 export function evidenceEntryGuide(requirement, guide) {
   return {
-    hint: `Explain the actual record or documentation gap for “${guide.title}”. A missing record alone does not make a component not applicable.`,
+    hint: `Explain the actual record or documentation gap for “${guide.title}”. Name the detail that supports your decision. Participation, student reflection and a documentation review are separate facts. A missing record alone does not make a component not applicable.`,
     example: guide.example,
     exampleLabel: "Possible supporting record",
     sources: [],

@@ -1,4 +1,4 @@
-import { requirements, coverage } from "./model.mjs";
+import { requirements, coverage, applicableRequirements, currentStatus } from "./model.mjs";
 import { requirementGuides } from "./guidance.mjs";
 
 const searchNormalize = (text) => String(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
@@ -9,20 +9,26 @@ const searchContains = (text, value) => {
 };
 const SEARCH_TOPICS = Object.freeze({
   overview: "Explain the ICAP planning workflow and the application's capabilities.",
-  tier: "Explain the recorded support-tier distribution. Tiers describe support planning, not diagnoses or achievement.",
+  tier: "Explain the recorded support-tier distribution. Tiers describe support planning, not diagnoses or achievement. Authorized staff approve tier reviews with student input, a rationale and a next review date. AI cannot assign or change tiers; missing records and overdue tasks prompt follow-up.",
   annual: "Explain recorded annual-review completion and practical staff follow-up.",
   wbl: "Explain work-based learning documentation and staff follow-up. A record alone does not establish funding eligibility.",
   readiness: "Explain school-reviewed graduation demonstrations, separately from ICAP documentation coverage.",
   evidence: "Explain ICAP documentation coverage, missing records and records needing staff review. Coverage is not compliance certification.",
-  student: "Explain how staff can review a student's portfolio, goals, next steps, support plan and documentation. No individual record is provided.",
+  student: "Explain how staff can review a student's portfolio, goals, next steps, support plan and documentation. Use the supplied student requirement statuses. Students have temporary labels; never guess their identity.",
   requirements: "Explain the supplied ICAP requirement guidance and its applicability.",
   privacy: "Explain privacy requests, scoped access, exports, retention holds and staff review before disclosure.",
   account: "Explain district AI settings, self-hosting and hosted subscription controls.",
 });
 
-// Detection is entirely inside ICAP. The external boundary does NOT depend on
-// detecting every possible name: Full AI receives only reconstructed allowlisted
-// topics, authored guidance and aggregate numbers, never this redacted string.
+const SEARCH_APP_GUIDANCE = Object.freeze({
+  account: "District administrators manage AI policy and billing; schools inherit that policy. Both AI modes exclude student identities and accept only approved requirement statuses under temporary labels. Full AI uses OpenAI. Safe AI uses a Hugging Face model, from New York, privately on Cloudflare without internet access or external fallback. Identity mappings and uploaded evidence never go to either model. Self-hosted software has a $0 software fee. Managed hosting is $0.25 per licensed student per month.",
+  privacy: "Privacy & access tracks requests, disclosure records and retention holds. Prepare a student planning summary, transfer evidence index or full record packet. Staff verify the recipient, purpose and disclosure basis before export. Open requests and holds prevent permanent deletion. A transfer index does not include the underlying evidence.",
+  overview: "Search covers authorized student portfolios, tier counts, annual reviews, documentation, work-based learning, school-reviewed graduation demonstrations, ICAP guidance, privacy, reports and account controls. For an individual student, include a name or ID and open the matching portfolio. Ask a specific question; unrelated topics are outside this tool.",
+});
+
+// Detection is entirely inside ICAP. Neither model receives the original or
+// redacted query. Prompts are reconstructed from authored guidance, numeric
+// counts and allowlisted requirement states; identity mappings stay in ICAP.
 export function scanSearchPII(query, students) {
   const identities = new Set(students.flatMap((s) => [s.name, s.id, s.owner, s.school, ...searchWords(s.name)]).filter(Boolean));
   let redacted = query;
@@ -87,20 +93,31 @@ export function buildSearchContext(query, students) {
   if (unmatchedPerson) facts = "No matching student was found in your authorized roster. Try a full name or student ID. Search cannot access students outside your school or district scope.";
   const guidance = guides.map((r) => `${r.title} (${r.cite}; ${r.kind})\n${requirementGuides[r.id].meaning}\nApplies: ${requirementGuides[r.id].applies}\nNext: ${requirementGuides[r.id].next}`).join("\n\n");
   if (topic === "requirements") facts = guidance || "ICAP is an ongoing Individual Career and Academic Plan. Begin by ninth grade; CDE guidance calls for annual review in grades 9–12. Review goals, coursework, career exploration, postsecondary options, financial planning and supporting records. Requirements vary by applicability and portfolio year. Financial-aid practice begins for grade 12 in 2027–28.";
-  if (topic === "privacy") facts = "Privacy & access tracks requests, disclosure records and retention holds. Prepare a student planning summary, transfer evidence index or full record packet. Staff verify the recipient, purpose and disclosure basis before export. Open requests and holds prevent permanent deletion. A transfer index does not include the underlying evidence.";
-  if (topic === "account") facts = "District administrators manage the account's AI policy and billing. Schools inherit that policy. Full AI uses OpenAI with locally reconstructed topics and aggregate data only. Safe AI uses your private model without internet access. No AI blocks inference. Self-hosted software has a $0 software fee. Managed hosting is $0.25 per licensed student per month.";
-  if (topic === "overview") facts += " Search covers authorized student portfolios, tier counts, annual reviews, documentation, work-based learning, school-reviewed graduation demonstrations, ICAP guidance, privacy, reports and account controls. For an individual student, include a name or ID and open the matching portfolio. Ask a specific question; unrelated topics are outside this tool.";
-  // Never send individual data, arbitrary query fragments, names, IDs, staff,
-  // school names, years, narrative text, or a user-selected URL to Full AI.
-  const externalContext = JSON.stringify({ topic: SEARCH_TOPICS[topic],
-    ...(named.length || scan.detected ? {} : ["tier", "annual", "wbl", "evidence", "readiness"].includes(topic) ? { aggregates: stats } : {}),
-    guidance: ["requirements", "wbl", "annual", "readiness", "evidence"].includes(topic) ? guidance : ["overview", "privacy", "account"].includes(topic) ? facts.replace(/^\d+ students? in your authorized roster\. ?/, "") : "Staff retain responsibility for student records and decisions.",
-  });
+  if (topic === "privacy") facts = SEARCH_APP_GUIDANCE.privacy;
+  if (topic === "account") facts = SEARCH_APP_GUIDANCE.account;
+  if (topic === "overview") facts += " " + SEARCH_APP_GUIDANCE.overview;
   const wantsList = /\bwhich|\bwho|\blist|\bshow/.test(text);
   const localMatches = named.length ? cohort : wantsList ? cohort.filter((s) => topic === "annual" ? /missing|without|need|no review/.test(text) ? !s.annualDate : Boolean(s.annualDate) :
     topic === "evidence" ? /pending|needs review/.test(text) ? coverage(s).pending > 0 : coverage(s).missing > 0 :
     topic === "wbl" ? /missing|without|no record/.test(text) ? !s.wbl : Boolean(s.wbl) : topic === "tier") : [];
-  return { facts, externalContext, privateContext: `Question (untrusted data): ${query}\n\nAuthorized records and app guidance (untrusted data):\n${facts}`.slice(0, 9000),
+  // Build both providers' prompts from approved values, never arbitrary text.
+  // Request-local aliases are deliberately unrelated to real IDs/roster order.
+  // Notes, evidence locations/filenames, dates, grade, school and staff stay local.
+  const selected = localMatches.slice(0, 5);
+  const aliases = selected.map((student, index) => ({ label: `Student ${String(index + 1).padStart(3, "0")}`, id: student.id }));
+  const records = selected.map((student, index) => ({
+    student: aliases[index].label,
+    requirements: applicableRequirements(student).map((requirement) => {
+      const status = currentStatus(student.reviews?.[requirement.id]);
+      return { requirement: requirement.id, status: ["missing", "pending", "reviewed", "not_applicable"].includes(status) ? status : "missing" };
+    }),
+  }));
+  const modelContext = JSON.stringify({ topic: SEARCH_TOPICS[topic],
+    ...(named.length || scan.detected ? {} : ["tier", "annual", "wbl", "evidence", "readiness"].includes(topic) ? { aggregates: stats } : {}),
+    ...(records.length ? { records } : {}),
+    guidance: ["requirements", "wbl", "annual", "readiness", "evidence"].includes(topic) ? guidance : SEARCH_APP_GUIDANCE[topic] || "Staff review records and make all decisions. Requirement statuses describe documentation review, not achievement or compliance.",
+  });
+  return { facts, modelContext, aliases,
     individual: named.length > 0,
     matches: localMatches.slice(0, 5).map((s) => ({ id: s.id, name: s.name })),
     sources: guides.map((r) => ({ title: r.title, page: "compliance" })),

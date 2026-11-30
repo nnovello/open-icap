@@ -12,7 +12,7 @@ const tiers = [
 const tooltipId = "support-tier-tooltip";
 
 export function supportTierContent() {
-  return `<h3>What do the support tiers mean?</h3><p>CDE’s model describes a continuum of support. Staff decide the appropriate support with the student; the app does not assign tiers from missing records or grades.</p><dl>${tiers.map(([name, meaning], i) => `<div><dt>Tier ${i + 1} · ${name}</dt><dd>${meaning}</dd></div>`).join("")}</dl><p>Universal access continues at every tier. A tier is a planning decision, not a label for achievement or disability.</p>`;
+  return `<h3>What do the support tiers mean?</h3><p>CDE’s model describes a continuum of support. Staff decide the appropriate support with the student; AI cannot assign or change tiers. Missing records, grades and overdue tasks do not determine a tier; they can prompt staff follow-up. Students can request support or a review.</p><dl>${tiers.map(([name, meaning], i) => `<div><dt>Tier ${i + 1} · ${name}</dt><dd>${meaning}</dd></div>`).join("")}</dl><p>Universal access continues at every tier. A tier is a planning decision, not a label for achievement or disability.</p>`;
 }
 
 export function tierPill(tier) {
@@ -36,14 +36,18 @@ export function tooltipPosition(anchor, tip, viewport) {
   return { left, top };
 }
 
-export function createTierHelpController(doc, win) {
+export function createTierHelpController(doc, win, options = {}) {
+  const selector = options.selector || "[data-tier-help]";
+  const dataKey = options.dataKey || "tierHelp";
+  const id = options.id || tooltipId;
+  const content = options.content || supportTierContent;
   let tip,
     anchor,
     pinned = false,
     timer;
   const trigger = (node) => {
-    const el = node?.closest?.("[data-tier-help]");
-    return el?.dataset?.tierHelp ? el : null;
+    const el = node?.closest?.(selector);
+    return el?.dataset?.[dataKey] ? el : null;
   };
   const inside = (node) =>
     !!node && (anchor?.contains(node) || tip?.contains(node));
@@ -61,15 +65,15 @@ export function createTierHelpController(doc, win) {
     anchor = el;
     if (!tip) {
       tip = doc.createElement("div");
-      tip.id = tooltipId;
+      tip.id = id;
       tip.className = "tier-tooltip";
       tip.setAttribute("role", "tooltip");
-      tip.innerHTML = supportTierContent();
     }
+    tip.innerHTML = content(el);
     // Keep the description inside an open modal's accessible subtree.
     (el.closest('[role="dialog"]') || doc.body).append(tip);
     tip.hidden = false;
-    el.setAttribute("aria-describedby", tooltipId);
+    el.setAttribute("aria-describedby", id);
     const pos = tooltipPosition(
       el.getBoundingClientRect(),
       tip.getBoundingClientRect(),

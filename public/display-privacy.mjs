@@ -1,3 +1,30 @@
+export function createDisplayPrivacyIdleTimer(eventTarget, onIdle) {
+  let visible = false;
+  let timer;
+  const activityEvents = ["mousemove", "mousedown", "wheel"];
+  const reset = () => {
+    clearTimeout(timer);
+    if (!visible) return;
+    timer = setTimeout(() => {
+      visible = false;
+      onIdle();
+    }, 10_000);
+  };
+  for (const event of activityEvents)
+    eventTarget.addEventListener(event, reset, { capture: true, passive: true });
+  return {
+    setVisible(value) {
+      visible = value;
+      reset();
+    },
+    dispose() {
+      visible = false;
+      clearTimeout(timer);
+      for (const event of activityEvents) eventTarget.removeEventListener(event, reset, true);
+    },
+  };
+}
+
 // Presentation masking only. Original records stay intact for authorized edits
 // and exports. Visibility is deliberately never persisted between page loads.
 export function createDisplayPrivacy() {

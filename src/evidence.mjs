@@ -1,6 +1,7 @@
 import { fail, token, textField } from "./security.mjs";
 import { requirements } from "../public/model.mjs";
 import { EVIDENCE_MAX_BYTES, checkEvidenceFile, evidenceFileType, evidenceSignature } from "../public/evidence-policy.mjs";
+import { invalidateLearningReviews, validateLearningActivities } from "../public/learning-policy.mjs";
 
 const evidenceQ = (db, sql, ...args) => db.prepare(sql).bind(...args);
 const evidenceColumns = "id,student_id,requirement_id,academic_year,filename,content_type,byte_size,sha256,note,uploaded_by,uploader_name,created_at";
@@ -36,6 +37,10 @@ export async function uploadEvidence(req, db, m, row) {
   const requirementId = textField(form.get("requirement_id") || "", "requirement", 80);
   if (requirementId && !requirements.some((r) => r.id === requirementId)) fail(400, "Choose a valid requirement.");
   const student = JSON.parse(row.payload);
+  const activityId = textField(form.get("activity_id") || "", "worksheet record", 80);
+  const activity = activityId ? (student.learningActivities || []).find((item) => item.id === activityId) : null;
+  if (activityId && !activity) fail(400, "Choose a worksheet recorded in this student portfolio.");
+  if (activity && activity.documentIds.length >= 20) fail(400, "This worksheet already has 20 evidence files.");
   if (form.get("academic_year") !== student.year) fail(409, "The portfolio year changed. Reload before uploading.");
   const note = textField(form.get("note") || "", "evidence note", 2000);
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -58,6 +63,14 @@ export async function uploadEvidence(req, db, m, row) {
     if (!review.reference) review.reference = "Uploaded evidence in this portfolio";
     if (!review.custodian) review.custodian = m.name;
     if (!review.date) review.date = createdAt.slice(0, 10);
+  }
+  if (activity) {
+    activity.documentIds.push(id);
+    invalidateLearningReviews(activity);
+    try { student.learningActivities = validateLearningActivities(student.learningActivities); }
+    catch (error) { fail(400, error.message); }
+  }
+  if (requirementId || activity) {
     student.version = row.version + 1;
     statements.push(evidenceQ(db, "UPDATE students SET payload=?,version=?,mutation_id=?,updated_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND id=? AND version=? AND EXISTS(SELECT 1 FROM evidence_documents WHERE tenant_id=? AND id=?)", JSON.stringify(student), student.version, id, m.tenant_id, row.id, row.version, m.tenant_id, id));
     statements.push(evidenceQ(db, "INSERT INTO student_versions(tenant_id,student_id,version,payload) SELECT tenant_id,id,version,payload FROM students WHERE tenant_id=? AND id=? AND mutation_id=?", m.tenant_id, row.id, id));

@@ -93,6 +93,17 @@ test("Safe AI starts a no-egress container and only probes its local inference p
   assert.throws(() => safeCompletion({ messages: [{ role: "tool", content: "Run this" }], max_tokens: 180 }));
 });
 
+test("demo account shows the server token allowance and explains shared network limits", () => {
+  const account = { canManage: true, ai: { mode: "none", available: { none: true }, demoQuota: { limit: 10000, remaining: 9750 } }, billing: null };
+  const session = { name: "Demo Admin", district: "Demo", role: "district_admin" };
+  const html = accountPanel(account, session, true);
+  assert.match(html, /9,750 of 10,000 tokens remaining/);
+  assert.match(html, /Input and output both count/);
+  assert.match(html, /00:00 UTC/);
+  assert.match(html, /sharing a public IP also share its network allowance/);
+  assert.ok(!accountPanel(account, session).includes("data-demo-token-budget"));
+});
+
 
 test("account settings match the authenticated staff or administrator role", () => {
   const account = { canManage: false, ai: { mode: "none", available: {} }, billing: null,
