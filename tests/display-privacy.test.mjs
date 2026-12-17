@@ -116,6 +116,7 @@ test("workspace masks student details, preserves staff identities, and gates stu
     await import("../public/app.mjs?privacy-ui");
     await new Promise((resolve) => setImmediate(resolve));
     assertMasked();
+    assert.doesNotMatch(elements["#root"].innerHTML, /data-demo-role|FICTIONAL DATA/);
     assert.ok(elements["#root"].innerHTML.includes('aria-label="Account menu. Signed in as Private Administrator, District administrator"'));
     assert.match(elements["#root"].innerHTML, /class="sidebar-school-logo"/);
     assert.match(elements["#root"].innerHTML, /class="workspace-search-controls">[\s\S]*?class="search-mode [\s\S]*?data-privacy-context="topbar"[\s\S]*?<\/div>\s*<section id="workspace-search-results"/);

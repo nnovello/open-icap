@@ -1,6 +1,7 @@
 import { mountWorksheetCamera } from "./worksheet-camera.mjs";
 import { activityResource, customWorksheetResource } from "./school-worksheet-policy.mjs";
-import { mountSchoolWorksheets, demoWorksheetRevision } from "./school-worksheets.mjs";
+import { createDemoSwitcher, demoRoleMarkup } from "./demo-roles.mjs";
+import { mountSchoolWorksheets, demoWorksheetRevision, demoWorksheetPermissions } from "./school-worksheets.mjs";
 import { demoLearningPortfolios } from './demo-learning.mjs';
 import { tasksMarkup, taskFormMarkup } from './task-ui.mjs';
 import { validateTask, taskAcademicYear, taskOccurrence, taskStudentProgress, taskStudentDue, taskStudentMatches, taskDisplayStatus, taskDraftFromQuery } from './task-policy.mjs';
@@ -115,7 +116,7 @@ function quickStartHidden() {
 }
 const state = {
   quickStartDismissed: quickStartHidden(),
-  demo: location.pathname.startsWith("/demo"),
+  demo: ["/demo", "/demo.html"].includes(location.pathname),
   page: ["account","tasks"].includes(new URLSearchParams(location.search).get("section")) ? new URLSearchParams(location.search).get("section") : "overview",
   accountSection: "people",
   school: "",
@@ -245,6 +246,7 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove("visible"), 4200);
 }
 async function api(path, body, method = body ? "POST" : "GET", signal) {
+  if (state.demo && !path.startsWith("/api/demo/")) throw Error("This action requires a signed-in workspace.");
   const r = await fetch(path, {
     method,
     signal,
@@ -294,6 +296,7 @@ async function loadRoster(endpoint) {
   } while (cursor);
   return list;
 }
+let switchDemoRole;
 async function start() {
   if (state.demo) {
     let demoInvitationsConfigured = false;
@@ -312,6 +315,7 @@ async function start() {
     ], invitations: [] };
     state.account.settingsAudit = [];
     state.session.id = 'demo-admin';
+    switchDemoRole = createDemoSwitcher(state);
     state.demoTasks = [
       { ...validateTask({ title:'Career exploration before December',kind:'student',grade:9,year:YEAR,schoolId:'',available:YEAR.slice(0,4)+'-09-01',due:YEAR.slice(0,4)+'-11-30',repeat:true,track:true,state:'active',resourceId:'career-conversation',resourceVersion:findResource('career-conversation').version }),id:'demo-career-schedule',authority:'district_admin',version:1,createdAt:YEAR.slice(0,4)+'-08-01 12:00:00' },
       { ...validateTask({ title:'Review ninth-grade career goals',kind:'educator',grade:9,year:YEAR,schoolId:'',available:YEAR.slice(0,4)+'-09-01',due:YEAR.slice(0,4)+'-12-10',repeat:false,track:true,state:'active',assignee:'all' }),id:'demo-educator-task',authority:'district_admin',version:1,createdAt:YEAR.slice(0,4)+'-08-01 12:00:00' },
@@ -421,11 +425,11 @@ function render() {
     )
     .join(
       "",
-    )}<div class="nav-label">OVERSIGHT</div><button class="nav-item ${state.page === "privacy" ? "active" : ""}" data-page="privacy">${icon("shield")}Privacy & access</button><button class="nav-item ${state.page === "account" ? "active" : ""}" data-page="account">${icon("card")}Account controls</button><a class="nav-item" href="/research.html" target="_blank" rel="noopener">${icon("book")}Research & sources</a><div class="sidebar-bottom"><div class="sidebar-school-logo">${districtLogoMarkup(state.session.district, state.account.logo)}</div></div></aside><div class="main-shell"><header class="topbar"><div class="topbar-heading"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="breadcrumbs"><span>Workspace</span><span>/</span><strong>${labels[state.page]}</strong></div></div>${aiSearchMarkup(state.account.ai, state.workspaceQuery, displayPrivacy.visible, state.workspaceFiles, privacyButton("topbar", true))}<div class="top-actions">${state.demo ? '<span class="demo-pill"><i></i>FICTIONAL DATA</span>' : ""}<span class="year-pill">${state.academicYear || "Current portfolios"}</span><div class="topbar-school-logo">${districtLogoMarkup(state.session.district, state.account.logo)}</div><button class="icon-button" data-page="queue" aria-label="Open review queue">${icon("bell")}</button>${accountMenuMarkup(state.session, state.demo)}</div></header><main class="content" id="main">${pageContent()}</main></div></div>`;
+    )}<div class="nav-label">OVERSIGHT</div><button class="nav-item ${state.page === "privacy" ? "active" : ""}" data-page="privacy">${icon("shield")}Privacy & access</button><button class="nav-item ${state.page === "account" ? "active" : ""}" data-page="account">${icon("card")}Account controls</button><a class="nav-item" href="/research.html" target="_blank" rel="noopener">${icon("book")}Research & sources</a><div class="sidebar-bottom"><div class="sidebar-school-logo">${districtLogoMarkup(state.session.district, state.account.logo)}</div></div></aside><div class="main-shell"><header class="topbar"><div class="topbar-heading"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="breadcrumbs"><span>Workspace</span><span>/</span><strong>${labels[state.page]}</strong></div></div>${aiSearchMarkup(state.account.ai, state.workspaceQuery, displayPrivacy.visible, state.workspaceFiles, privacyButton("topbar", true))}<div class="top-actions">${state.demo ? demoRoleMarkup(state.session.role) : ""}<span class="year-pill">${state.academicYear || "Current portfolios"}</span><div class="topbar-school-logo">${districtLogoMarkup(state.session.district, state.account.logo)}</div><button class="icon-button" data-page="queue" aria-label="Open review queue">${icon("bell")}</button>${accountMenuMarkup(state.session, state.demo)}</div></header><main class="content" id="main">${pageContent()}</main></div></div>`;
   mountResourceLibrary(root);
   for (const library of root.querySelectorAll("[data-resource-library]")) {
     const schools = state.tasks.schools?.length ? state.tasks.schools : state.account.staff?.schools || [];
-    mountSchoolWorksheets(library, { schools, role: state.session.role, demo: state.demo, api, session: state.session, onAction: studioAction, onPreviewChange: changeStudioPreview });
+    mountSchoolWorksheets(library, { schools, role: state.session.role, demo: state.demo, api, session: state.session, onAction: studioAction });
   }
   bindWorksheetProgress();
   bindPrivacyQueue();
@@ -468,7 +472,10 @@ function render() {
   });
 }
 function title(h, p, actions = "") {
-  return `<div class="heading-row"><div><p class="greeting">${state.page === "overview" ? "YOUR DISTRICT, AT A GLANCE" : "COLORADO ICAP · " + YEAR}</p><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`;
+  const heading = state.demo && state.session.role !== "district_admin"
+    ? (state.session.role === "staff" ? "YOUR STUDENTS" : "YOUR SCHOOL")
+    : "YOUR DISTRICT, AT A GLANCE";
+  return `<div class="heading-row"><div><p class="greeting">${state.page === "overview" ? heading : "COLORADO ICAP · " + YEAR}</p><h1>${h}</h1><p>${p}</p></div><div class="actions">${actions}</div></div>`;
 }
 function pageContent() {
   const maintenanceNotice = state.account.lifecycle?.state === "retrieval" ? '<div class="notice" role="status"><strong>Service ended · retrieval and correction only.</strong> Routine planning, uploads, AI and reminders are stopped. Use Privacy & access for scoped record retrieval, verified corrections and approved retention actions.</div>' : "";
@@ -501,23 +508,11 @@ function quickStart() {
   if (state.quickStartDismissed) return "";
   return `<section class="icap-start" aria-label="Welcome to ICAP"><button type="button" class="icon-button icap-start-close" data-action="dismiss-quick-start" aria-label="Close ICAP welcome notice" title="Close notice">${icon("close")}</button><div><p class="eyebrow">NEW TO ICAP? START HERE</p><h2>Help every student plan for life after high school.</h2><p>ICAP means <strong>Individual Career and Academic Plan</strong>. It is an ongoing planning process and a record of goals, courses, experiences and next steps. Your job is to make sure students receive help, staff record the work and missing documentation gets followed up.</p><p class="tiny">Planning begins no later than ninth grade. CDE guidance calls for annual review in grades 9–12. Plans can lead to college, training, apprenticeships, military service or work.</p></div><div class="icap-start-actions"><button type="button" class="btn primary" data-page="guide">Show me how ICAP works</button><button type="button" class="text-link icon-button" data-action="dismiss-quick-start" data-remember="true">Don't show me again</button></div></section>`;
 }
-function changeStudioPreview(schoolId, role) {
-  if (!state.demo) return;
-  state.studioPreview = { schoolId, role };
-  Object.assign(state.worksheetProgress, { assignmentKey: "", grade: "", school: "", status: "pending", page: 0 });
-  updateWorksheetProgress();
-}
-function progressRoster() {
-  const preview = state.demo && state.studioPreview;
-  if (!preview || preview.role === "district_admin") return state.students;
-  return worksheetRoster({ scope: "school" }, preview.schoolId, preview.role);
-}
 function progressMarkup() {
-  const preview = state.demo && state.studioPreview;
-  return worksheetProgressMarkup(progressRoster(), state.worksheetProgress, {
+  return worksheetProgressMarkup(state.students, state.worksheetProgress, {
     visible: displayPrivacy.visible, nameFor: student => displayPrivacy.student(student),
-    canEdit: student => preview?.role !== "readonly" && (state.session.role !== "staff" || (state.session.canEdit && student.owner === state.session.ownerName)),
-    previewReadOnly: preview?.role === "readonly",
+    canEdit: student => state.session.role !== "staff" || (state.session.canEdit && student.owner === state.session.ownerName),
+    previewReadOnly: state.demo && state.session.role === "staff" && !state.session.canEdit,
   });
 }
 function bindWorksheetProgress() {
@@ -537,7 +532,7 @@ function updateWorksheetProgress(focus = "") {
   bindWorksheetProgress();
   if (focus) root.querySelector(`[data-worksheet-progress-filter="${focus}"]`)?.focus({ preventScroll: true });
 }
-function selectWorksheetProgress(resourceId, assignmentId = "", roster = progressRoster()) {
+function selectWorksheetProgress(resourceId, assignmentId = "", roster = state.students) {
   const groups = worksheetAssignmentGroups(roster).filter((group) => group.resource.id === resourceId);
   const group = groups.find((group) => group.assignmentId === assignmentId && assignmentId) || groups[0];
   if (!group) return false;
@@ -604,7 +599,7 @@ function overview() {
     quickStart() +
     filterBar() +
     statusHelp() +
-    `<div class="metrics"><article class="metric"><div class="metric-label">Students in view ${icon("users")}</div><strong>${list.length}</strong><div class="metric-foot">Grades 9–12 · ${new Set(list.map((s) => s.school)).size} schools</div></article><article class="metric selected"><div class="metric-label">Documentation reviewed ${icon("shield")}</div><strong>${pct}<span style="font-size:20px">%</span></strong><div class="metric-foot">${sum.done} of ${sum.total} applicable components</div><div class="metric-track"><span style="width:${pct}%"></span></div></article><article class="metric"><div class="metric-label">Students with missing records ${icon("queue")}</div><strong>${needs}</strong><div class="metric-foot">At least one missing component</div></article><article class="metric"><div class="metric-label">Records awaiting a check ${icon("clock")}</div><strong>${pending}</strong><div class="metric-foot">Supporting records ready for a staff check</div></article></div><div class="main-grid"><section class="panel"><div class="panel-header"><div><h2>Documentation reviewed by grade</h2><p>A shared picture of portfolio documentation.</p></div><button class="text-link icon-button" data-page="compliance">View map</button></div><div class="chart"><div class="legend"><span><i class="dot"></i>Reviewed</span><span><i class="dot pending"></i>Needs review</span><span><i class="dot missing"></i>Missing</span></div>${[
+    `<div class="metrics"><article class="metric"><div class="metric-label">Students in view ${icon("users")}</div><strong>${list.length}</strong><div class="metric-foot">Grades 9–12 · ${state.demo && state.session.role !== "district_admin" ? e(state.schoolOptions[0]) : new Set(list.map((s) => s.school)).size + " schools"}</div></article><article class="metric selected"><div class="metric-label">Documentation reviewed ${icon("shield")}</div><strong>${pct}<span style="font-size:20px">%</span></strong><div class="metric-foot">${sum.done} of ${sum.total} applicable components</div><div class="metric-track"><span style="width:${pct}%"></span></div></article><article class="metric"><div class="metric-label">Students with missing records ${icon("queue")}</div><strong>${needs}</strong><div class="metric-foot">At least one missing component</div></article><article class="metric"><div class="metric-label">Records awaiting a check ${icon("clock")}</div><strong>${pending}</strong><div class="metric-foot">Supporting records ready for a staff check</div></article></div><div class="main-grid"><section class="panel"><div class="panel-header"><div><h2>Documentation reviewed by grade</h2><p>A shared picture of portfolio documentation.</p></div><button class="text-link icon-button" data-page="compliance">View map</button></div><div class="chart"><div class="legend"><span><i class="dot"></i>Reviewed</span><span><i class="dot pending"></i>Needs review</span><span><i class="dot missing"></i>Missing</span></div>${[
       9, 10, 11, 12,
     ]
       .map((g) => {
@@ -821,7 +816,7 @@ async function readPrivacyDetail(id, before = "") {
   const request = state.requests.find((r) => r.id === id);
   if (!request) throw Error("Request no longer available.");
   const saved = state.demoPrivacyCases[id] || { events: [], amendments: [] };
-  return { ...saved, request: { ...structuredClone(request), record_version: state.students.find((s) => s.id === request.student_id)?.version || 1 }, assignees: [{ id: "demo-admin", name: state.session.name }, { id: "demo-school-admin", name: "Casey Morgan" }], holds: state.students.find((s) => s.id === request.student_id)?.demoHold ? [{ reason: "Fictional retention hold", created_at: TODAY }] : [], cursor: null };
+  return { ...saved, request: { ...structuredClone(request), record_version: state.students.find((s) => s.id === request.student_id)?.version || 1 }, assignees: [{ id: "demo-admin", name: staff[0] }, { id: "demo-school-admin", name: "Casey Morgan" }], holds: state.students.find((s) => s.id === request.student_id)?.demoHold ? [{ reason: "Fictional retention hold", created_at: TODAY }] : [], cursor: null };
 }
 async function selectPrivacyRequest(id) {
   state.privacySelected = id; state.privacyDetail = null; state.privacyError = ""; render(); window.scrollTo(0,0);
@@ -841,7 +836,7 @@ async function savePrivacyStep(step, data, version) {
     if ((current.version || 1) !== version) throw Error("This request changed. Refresh before saving.");
     if (step === "prepare") data.recordVersion = state.students.find((s) => s.id === current.student_id)?.version || 1;
     if (step === "assign") data.ownerName = state.privacyDetail.assignees.find((a) => a.id === data.ownerId)?.name || "";
-    const actor = { id: "demo-admin", name: state.session.name }, timestamp = new Date().toISOString();
+    const actor = { id: state.session.id, name: state.session.name }, timestamp = new Date().toISOString();
     const next = advancePrivacyRequest(current,step,data,actor,timestamp);
     state.requests[state.requests.findIndex((r) => r.id === id)] = next;
     const saved = state.demoPrivacyCases[id] ||= { events: [], amendments: [] };
@@ -859,8 +854,11 @@ function privacy() {
   if (state.session.role === "staff") return title("Privacy & access", "Administrators manage access and correction requests.") + '<section class="panel panel-pad"><h2>Contact your administrator</h2><p>Forward record-rights requests through your district’s approved procedure.</p></section>';
   const header = title("Privacy & access", "Manage access and correction requests from identity review through secure response.", `<button class="btn primary" data-action="privacy-request">${icon("plus")}Record a request</button>`);
   const error = state.privacyError ? `<p class="notice" role="alert">${e(state.privacyError)}</p>` : "";
+  const audit = state.demo && state.session.role === "school_admin"
+    ? state.audit.filter(event => state.students.some(student => student.id === event.student_id) || event.actor === state.session.name)
+    : state.audit;
   const content = state.privacySelected ? state.privacyDetail ? privacyDetailMarkup(state.privacyDetail,privacyUI()) : `<div class="case-back"><button class="btn" data-action="privacy-back">← All requests</button><button class="btn" data-action="refresh-privacy">Retry request</button></div>${error || '<p role="status">Loading request…</p>'}` : header + error + privacyQueueMarkup(state.requests,state.privacyFilters,privacyUI());
-  return content + `<details class="panel case-tools"><summary>Record retrieval, retention & activity</summary><p class="muted">Record retrieval remains available independently of subscription status. Exports require verified rights, a lawful basis and approved secure delivery.</p><div class="actions"><button class="btn" data-action="choose-export">Prepare a document</button>${state.session.role === "district_admin" ? '<button class="btn" data-action="retention">Retention controls</button><button class="btn" data-action="service-lifecycle">Service end & retrieval</button><button class="btn" data-action="minimize-deletions">Minimize legacy deletion records</button>' : ""}</div><a href="/privacy.html" class="text-link">Read data-use and operational policies</a><h3 class="case-subheading">Security activity</h3><p class="muted tiny">Security activity is separate from a school-maintained FERPA disclosure record.</p>${state.audit.slice(0,30).map((a) => `<div class="audit-row"><time>${e(a.created_at.slice(0,16).replace("T"," "))}</time><div><strong>${privateText(a.action)}</strong><div class="muted tiny">${staffName(a.actor)}${a.student_id ? " · " + requestStudentName(a.student_id) : ""}</div></div></div>`).join("") || '<p class="muted">No activity recorded yet.</p>'}</details>`;
+  return content + `<details class="panel case-tools"><summary>Record retrieval, retention & activity</summary><p class="muted">Record retrieval remains available independently of subscription status. Exports require verified rights, a lawful basis and approved secure delivery.</p><div class="actions"><button class="btn" data-action="choose-export">Prepare a document</button>${state.session.role === "district_admin" ? '<button class="btn" data-action="retention">Retention controls</button><button class="btn" data-action="service-lifecycle">Service end & retrieval</button><button class="btn" data-action="minimize-deletions">Minimize legacy deletion records</button>' : ""}</div><a href="/privacy.html" class="text-link">Read data-use and operational policies</a><h3 class="case-subheading">Security activity</h3><p class="muted tiny">Security activity is separate from a school-maintained FERPA disclosure record.</p>${audit.slice(0,30).map((a) => `<div class="audit-row"><time>${e(a.created_at.slice(0,16).replace("T"," "))}</time><div><strong>${privateText(a.action)}</strong><div class="muted tiny">${staffName(a.actor)}${a.student_id ? " · " + requestStudentName(a.student_id) : ""}</div></div></div>`).join("") || '<p class="muted">No activity recorded yet.</p>'}</details>`;
 }
 function account() { return accountPanel(state.account, state.session, state.demo, displayPrivacy.visible, state.accountSection); }
 async function refreshAccount(force = false) {
@@ -1397,23 +1395,30 @@ async function saveStudent(s, action) {
 }
 let taskLoadSerial = 0;
 function demoTaskData() {
-  const directory = { schools:state.account.staff.schools,members:state.account.staff.members };
+  const { role, id, schoolId, ownerName, canEdit } = state.session;
+  const district = role === "district_admin", educator = role === "staff";
+  const directory = { schools: state.account.staff.schools, members: state.account.staff.members.filter(member =>
+    member.active && (district || member.schoolId === schoolId) && (!educator || member.id === id)) };
   const groups = state.demoTasks.flatMap(task => {
+    if (!district && task.schoolId && task.schoolId !== schoolId) return [];
     const occurrence=taskOccurrence(task,state.taskYear); if (!occurrence) return [];
-    const targets=task.kind==='student' ? state.students.filter(student=>taskStudentMatches(task,student,state.taskYear) && (!task.schoolId || directory.schools.find(school=>school.id===task.schoolId)?.name===student.school)).map(student=>{
+    const targets=task.kind==='student' ? state.students.filter(student=>(!educator || student.owner === ownerName) && taskStudentMatches(task,student,state.taskYear) && (!task.schoolId || directory.schools.find(school=>school.id===task.schoolId)?.name===student.school)).map(student=>{
       const progress=taskStudentProgress(task,student), activity=student.learningActivities?.find(activity=>activity.resourceId===task.resourceId && activity.resourceVersion===task.resourceVersion && activity.status==='Recorded') || student.learningActivities?.find(activity=>activity.resourceId===task.resourceId && activity.resourceVersion===task.resourceVersion);
-      return {id:student.id,name:student.name,school:student.school,grade:student.grade,owner:student.owner,progress,due:occurrence.due,status:taskDisplayStatus(progress,occurrence,occurrence.due,TODAY,task.state==='archived'),activityId:activity?.id || '',canAct:TODAY>=occurrence.available && task.state==='active'};
+      return {id:student.id,name:student.name,school:student.school,grade:student.grade,owner:student.owner,progress,due:occurrence.due,status:taskDisplayStatus(progress,occurrence,occurrence.due,TODAY,task.state==='archived'),activityId:activity?.id || '',canAct:(!educator || canEdit) && TODAY>=occurrence.available && task.state==='active'};
     }) : directory.members.filter(member=>(!task.schoolId || member.schoolId===task.schoolId) && (task.assignee==='all' ? member.role==='staff' : member.id===task.assignee)).map(member=>{
       const completion=state.demoTaskCompletions[[task.id,state.taskYear,member.id].join(':')],progress=completion?.completed ? 'completed' : 'not_started';
-      return {id:member.id,name:member.ownerName,school:directory.schools.find(school=>school.id===member.schoolId)?.name,progress,due:occurrence.due,status:taskDisplayStatus(progress,occurrence,occurrence.due,TODAY,task.state==='archived'),version:completion?.version || 0,canAct:TODAY>=occurrence.available && task.state==='active'};
+      return {id:member.id,name:member.ownerName,school:directory.schools.find(school=>school.id===member.schoolId)?.name,progress,due:occurrence.due,status:taskDisplayStatus(progress,occurrence,occurrence.due,TODAY,task.state==='archived'),version:completion?.version || 0,canAct:(district || member.id === id || member.role === 'staff') && TODAY>=occurrence.available && task.state==='active'};
     });
-    return [{task:{...task,occurrence,canManage:true,scheduled:TODAY<occurrence.available,counts:{total:targets.length,applicable:targets.filter(t=>t.progress!=='not_applicable').length,completed:targets.filter(t=>t.progress==='completed').length,excluded:targets.filter(t=>t.progress==='not_applicable').length,overdue:targets.filter(t=>t.status==='overdue').length,inProgress:targets.filter(t=>t.progress==='in_progress').length}},targets}];
+    if (educator && (!targets.length || task.state === "archived")) return [];
+    if (!district && task.kind === "educator" && task.assignee !== "all" && !targets.length) return [];
+    const canManage = district || (!educator && task.authority === "school_admin" && task.schoolId === schoolId);
+    return [{task:{...task,occurrence,canManage,scheduled:TODAY<occurrence.available,counts:{total:targets.length,applicable:targets.filter(t=>t.progress!=='not_applicable').length,completed:targets.filter(t=>t.progress==='completed').length,excluded:targets.filter(t=>t.progress==='not_applicable').length,overdue:targets.filter(t=>t.status==='overdue').length,inProgress:targets.filter(t=>t.progress==='in_progress').length}},targets}];
   });
   return {...directory,groups};
 }
 async function refreshTasks() {
   const serial=++taskLoadSerial,year=state.taskYear,selected=state.taskDetail?.task.id,page=state.taskDetail?.page || 0;
-  const data=state.demo ? (()=>{const demo=demoTaskData();return {tasks:demo.groups.map(group=>group.task),schools:demo.schools,members:demo.members,canCreate:true,district:true};})() : await api('/api/tasks?year='+encodeURIComponent(year));
+  const data=state.demo ? (()=>{const demo=demoTaskData();return {tasks:demo.groups.map(group=>group.task),schools:demo.schools,members:demo.members,canCreate:state.session.role !== "staff",district:state.session.role === "district_admin"};})() : await api('/api/tasks?year='+encodeURIComponent(year));
   if (serial!==taskLoadSerial || year!==state.taskYear) return;
   state.tasks=data;state.tasksError='';
   if (selected) await openTaskDetail(selected,page);
@@ -1462,19 +1467,11 @@ function openTaskForm(id=null,preset={},role=state.session.role) {
 function clone(id) {
   return structuredClone(state.students.find((s) => s.id === id));
 }
-// The demo role applies only to the studio. A signed-in session always uses
-// its server-scoped roster, never an owner or a role supplied by the editor.
 function worksheetRoster(record, schoolId, role) {
   const districtWide = record.scope === "district" && role === "district_admin";
   const school = (state.tasks.schools.length ? state.tasks.schools : state.account.staff?.schools || []).find(item => item.id === schoolId);
   const roster = state.students.filter(student => districtWide || (school && student.school === school.name));
-  if (!["staff", "readonly"].includes(role)) return roster;
-  let owner = state.session.ownerName;
-  if (state.demo) {
-    const educator = state.account.staff.members.find(member => member.role === "staff" && member.schoolId === schoolId);
-    owner = roster.some(student => student.owner === educator?.ownerName) ? educator.ownerName : roster[0]?.owner;
-  }
-  return roster.filter(student => student.owner === owner);
+  return role === "staff" ? roster.filter(student => student.owner === state.session.ownerName) : roster;
 }
 
 function studioAction(action, record, schoolId, simulatedRole, permissions) {
@@ -1482,7 +1479,7 @@ function studioAction(action, record, schoolId, simulatedRole, permissions) {
     showPrivacyGate(() => studioAction(action, record, schoolId, simulatedRole, permissions));
     return;
   }
-  const role = state.demo ? simulatedRole : state.session.role;
+  const role = state.session.role;
   const resource = customWorksheetResource(record);
   const roster = worksheetRoster(record, schoolId, role);
   if (action === "progress") {
@@ -1491,7 +1488,7 @@ function studioAction(action, record, schoolId, simulatedRole, permissions) {
     scrollWorksheetProgress();
     return;
   }
-  if (record.hidden || !permissions.edit || role === "readonly") throw Error("This worksheet is available for review only.");
+  if (record.hidden || !permissions.edit) throw Error("This worksheet is available for review only.");
   if (action === "use") return chooseWorksheetStudent(resource, roster, permissions);
   if (!permissions.assign) throw Error("Worksheet assignments are disabled for your account.");
   if (action === "assign") return assignWorksheet(resource, roster);
@@ -1532,6 +1529,7 @@ async function scheduledWorksheet(task, target) {
 
 function assignWorksheet(resource, roster = state.students) {
   if (!resource) throw Error("Choose an available worksheet.");
+  if (state.demo && state.session.role === "staff") roster = roster.filter(s => s.owner === state.session.ownerName);
   if (state.session.role === "staff" && !state.session.canEdit) throw Error("Your account cannot assign worksheets.");
   let phase = "select", targets = [], stopped = false, assignment = null;
   const assignments = new Map();
@@ -1637,9 +1635,13 @@ function assignWorksheet(resource, roster = state.students) {
   form.querySelector('[data-assignment-clear]').onclick = () => { form.querySelectorAll('[data-assignment-student]').forEach((input) => input.checked = false); count(); };
   choose();
 }
+async function educatorWorksheetPermissions() {
+  if (state.demo) return demoWorksheetPermissions(state.session);
+  return (await api("/api/school-worksheets")).permissions;
+}
 async function editWorksheet(studentId, resourceId, activityId, resourceVersion = "", selectedResource = null, permissions = null) {
   if (!displayPrivacy.visible) throw Error("Reveal student information to edit a worksheet.");
-  if (state.session.role === "staff" && !permissions) permissions = (await api("/api/school-worksheets")).permissions;
+  if (state.session.role === "staff" && !permissions) permissions = await educatorWorksheetPermissions();
   await loadEvidence(studentId);
   if (!displayPrivacy.visible) throw Error("Reveal student information to edit a worksheet.");
   const s = clone(studentId);
@@ -2000,8 +2002,7 @@ async function handle(action, el) {
       break;
     case "open-assigned-worksheet":
     case "open-assigned-record": {
-      if (state.demo && state.studioPreview?.role === "readonly") throw Error("Switch studio roles to open an editable record.");
-      const student = progressRoster().find((student) => student.id === id);
+      const student = state.students.find((student) => student.id === id);
       const activity = student?.learningActivities?.find((activity) => activity.id === el.dataset.value);
       const resource = activity && activityResource(activity);
       if (!resource) throw Error("This worksheet is no longer in your loaded access. Refresh progress.");
@@ -2015,7 +2016,7 @@ async function handle(action, el) {
       break;
     }
     case "assign-worksheet":
-      if (state.session.role === "staff" && !(await api("/api/school-worksheets")).permissions.assign) {
+      if (state.session.role === "staff" && !(await educatorWorksheetPermissions()).assign) {
         throw Error("Worksheet assignments are disabled for your account.");
       }
       if (displayPrivacy.visible) assignWorksheet(findResource(el.dataset.resource));
@@ -2743,6 +2744,14 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   const el = ev.target;
+  if (state.demo && el.dataset.demoRole !== undefined && switchDemoRole?.(el.value)) {
+    closeDrawer();
+    void refreshTasks().then(() => {
+      render();
+      root.querySelector("[data-demo-role]")?.focus({ preventScroll: true });
+    });
+    return;
+  }
   if (el.dataset.filter) {
     state[el.dataset.filter] = el.dataset.filter === "owner" && el.value !== ""
       ? [...new Set(state.students.map((s) => s.owner))][Number(el.value)] || ""

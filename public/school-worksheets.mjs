@@ -9,7 +9,6 @@ const demoSchools = new Map();
 const studioSessions = new WeakMap();
 const blankPrompt = () => ({ q: "", hint: "", opts: [] });
 const defaults = { schoolCanManage: true, educatorsCanCustomize: false, educatorsCanAssign: true, version: 0 };
-const roles = { district_admin: "District admin", school_admin: "School admin", staff: "Educator", readonly: "Read-only educator" };
 const scopes = { school: "School", district: "District", personal: "Personal" };
 const canManage = (permissions, scope) => Object.hasOwn(scopes, scope) && permissions[scope] === true;
 
@@ -87,6 +86,10 @@ export function demoWorksheetRevision(schoolId, resourceId, resourceVersion) {
   const match = v => "custom-" + v.id === resourceId && String(v.version) === String(resourceVersion);
   const record = demoDistrict?.find(match) || school?.versions.find(match);
   return record && !record.hidden && record.scope !== "personal" ? structuredClone(record) : null;
+}
+
+export function demoWorksheetPermissions(session) {
+  return schoolWorksheetPermissions({ role: session.role, can_edit: session.canEdit }, demoSchool(session.schoolId).settings);
 }
 
 function demoRequest(schoolId, role, body) {
@@ -232,18 +235,18 @@ function savedWorksheets(data, role, onAction) {
     ${archived.length ? `<details><summary>Hidden worksheets (${archived.length})</summary>${archived.map(row).join("")}</details>` : ""}`;
 }
 
-export function mountSchoolWorksheets(library, { schools, role, demo, api, session = schools, onAction, onPreviewChange }) {
+export function mountSchoolWorksheets(library, { schools, role, demo, api, session = schools, onAction }) {
   const host = library.querySelector("[data-school-studio]");
   if (!host || !schools?.length) return;
   let state = studioSessions.get(session);
   if (!state || state.role !== role || state.demo !== demo || !schools.some(s => String(s.id) === state.schoolId)) {
-    state = { schoolId: String(schools[0].id), role, demo, previewRole: role };
+    state = { schoolId: String(schools[0].id), role, demo };
     studioSessions.set(session, state);
   }
   const token = state.token = Symbol();
   const current = () => studioSessions.get(session) === state && state.token === token;
   let schoolId = state.schoolId;
-  let actingRole = demo ? state.previewRole : role;
+  const actingRole = demo && role === "staff" && session.canEdit === false ? "readonly" : role;
   let data, draft, previous, settings, scope, busy = false;
   function remember() {
     if (current()) state.work = draft || settings ? { schoolId, draft, previous, settings } : null;
@@ -252,7 +255,7 @@ export function mountSchoolWorksheets(library, { schools, role, demo, api, sessi
   function catalogAccess() {
     // The catalog outside the studio uses the actual member's rights. Keep
     // writes disabled for educators until live permissions arrive.
-    if (demo || role !== "staff") return;
+    if (role !== "staff") return;
     for (const control of library.querySelectorAll("[data-resource-card] [data-action]")) {
       if (control.dataset.action === "assign-worksheet") control.disabled = !data?.permissions.assign;
       if (control.dataset.action === "choose-worksheet-student") control.disabled = !data?.permissions.edit;
@@ -277,14 +280,11 @@ export function mountSchoolWorksheets(library, { schools, role, demo, api, sessi
     const disabled = draft || settings ? " disabled" : "";
     const selector = `<label>School<select data-school${disabled}>${schools.map(s =>
       `<option value="${e(s.id)}"${String(s.id) === schoolId ? " selected" : ""}>${e(s.name)}</option>`).join("")}</select></label>`;
-    const roleSelector = demo ? `<label>Preview studio as<select data-preview-role${disabled}>${Object.entries(roles).map(([value, label]) =>
-      `<option value="${value}"${value === actingRole ? " selected" : ""}>${label}</option>`).join("")}</select></label>` : "";
     host.innerHTML = `<div class="studio-head">
       <div><h3>Worksheet studio</h3>${demo ? "<p>Fictional demo · Changes last until reload.</p>" : ""}</div>
-      ${selector}${roleSelector}
+      ${selector}
       ${data?.canSetPermissions && !disabled ? button("permissions", "Permissions") : ""}
     </div>
-    ${demo ? "<p>The role preview applies only to the worksheet studio and worksheet progress.</p>" : ""}
     ${draft || settings ? "" : '<p role="status" aria-live="polite" data-status></p>'}
     ${!data ? button("retry", "Reload school worksheets") : draft ? editForm(draft, school) :
       settings ? permissionsForm(settings, data.permissions.district, school) :
@@ -394,10 +394,7 @@ export function mountSchoolWorksheets(library, { schools, role, demo, api, sessi
     }
     if (event.target.matches("[data-school]") && schools.some(s => String(s.id) === value)) {
       state.schoolId = schoolId = value;
-    } else if (demo && event.target.matches("[data-preview-role]") && Object.hasOwn(roles, value)) {
-      state.previewRole = actingRole = value;
     } else return;
-    if (demo) onPreviewChange?.(schoolId, actingRole);
     state.work = null;
     data = scope = null;
     filters();

@@ -82,6 +82,39 @@ test("Try It enters a complete 100-student fictional district without production
     );
     assert.match(elements["#root"].innerHTML, /Account menu. Signed in as Jordan Ellis, District administrator/);
     assertDemoDeadlines(5);
+    const html = () => elements["#root"].innerHTML;
+    const page = page => listeners.click({ target: { closest: () => ({ dataset: { page } }) } });
+    const switchTo = async value => {
+      listeners.change({ target: { dataset: { demoRole: "" }, value } });
+      await new Promise(resolve => setImmediate(resolve));
+    };
+    assert.match(html(), /FICTIONAL DATA<\/span>\s*<select aria-label="Demo role" data-demo-role>/);
+    assert.match(html(), /value="district_admin" selected>District Admin/);
+    await switchTo("school_admin");
+    assert.match(html(), /34 students in this view/);
+    assert.match(html(), /Casey Morgan, School administrator/);
+    assert.doesNotMatch(html(), /Cloudwhistle High|Sunpetal High|Full administrator access/);
+    page("account");
+    assert.match(html(), /previewing School Admin access/);
+    assert.doesNotMatch(html(), /district-logo-form|Save AI mode|data-account-section="billing"/);
+    page("tasks");
+    assert.match(html(), /data-action="task-add"/);
+    assert.doesNotMatch(html(), /data-action="task-edit"/);
+    await switchTo("staff");
+    assert.match(html(), /value="staff" selected>Educator/);
+    assert.doesNotMatch(html(), /data-action="task-(add|edit)"/);
+    page("account");
+    assert.match(html(), /Morgan Chen, Educator/);
+    assert.doesNotMatch(html(), /data-staff-member|Full administrator access/);
+    page("privacy");
+    assert.match(html(), /Contact your administrator/);
+    page("overview");
+    assert.match(html(), /8 students in this view/);
+    await switchTo("unknown");
+    assert.match(html(), /8 students in this view/);
+    await switchTo("district_admin");
+    assert.match(html(), /100 students in this view/);
+    assertDemoDeadlines(5);
     listeners.click({ target: { closest: () => ({ dataset: { page: "account" } }) } });
     assert.match(elements["#root"].innerHTML, /full administrator access/);
     assert.match(elements["#root"].innerHTML, /id="district-logo-form"/);
@@ -159,4 +192,42 @@ test("Try It enters a complete 100-student fictional district without production
   } finally {
     Object.assign(globalThis, originals);
   }
+});
+
+test("switching demo roles preserves changes, isolates schools and honors educator permissions", async () => {
+  const { createDemoSwitcher } = await import("../public/demo-roles.mjs");
+  assert.throws(() => createDemoSwitcher({ demo: false }), /fictional workspace/);
+  const state = {
+    demo: true, session: { role: "district_admin" },
+    account: { staff: { schools: [{ id: "0", name: "East" }, { id: "1", name: "West" }], members: [
+      { id: "demo-school-admin", schoolId: "0", ownerName: "Admin" },
+      { id: "demo-educator", schoolId: "0", ownerName: "Teacher", canEdit: false, canReassign: false },
+    ] } },
+    students: [
+      { id: "west", school: "West", owner: "Teacher", supports: [] },
+      { id: "plan", school: "East", owner: "Teacher", supports: [] },
+      { id: "support", school: "East", owner: "Other", supports: [{ owner: "Teacher" }] },
+      { id: "other", school: "East", owner: "Other", supports: [] },
+    ],
+    requests: [{ student_id: "west" }, { student_id: "plan" }],
+    taskDetail: { task: {} }, workspaceFiles: [{}], workspaceQuery: "previous search"
+  };
+  const change = createDemoSwitcher(state);
+  change("school_admin");
+  assert.deepEqual(state.requests, [{ student_id: "plan" }]);
+  assert.equal(state.taskDetail, null);
+  assert.deepEqual(state.workspaceFiles, []);
+  assert.equal(state.workspaceQuery, "");
+  state.students[0] = { ...state.students[0], version: 2 };
+  state.students.pop();
+  state.students.push({ id: "new", school: "East", owner: "Other", supports: [] });
+  change("staff");
+  assert.deepEqual(state.students.map(s => s.id), ["plan", "support"]);
+  assert.equal(state.session.canEdit, false);
+  assert.deepEqual(state.requests, []);
+  change("district_admin");
+  assert.deepEqual(state.students.map(s => s.id), ["west", "plan", "support", "new"]);
+  assert.equal(state.students[1].version, 2);
+  assert.equal(state.requests.length, 2);
+  assert.equal(state.account.canManage, true);
 });

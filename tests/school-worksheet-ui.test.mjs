@@ -196,13 +196,14 @@ test("live school admin edits a new school copy, preserves the district original
 
 test("district-level demo controls change only the chosen school and respect personal copy ownership", async () => {
   const { host, library, click, change, set, title } = interactiveLibrary();
-  const actions = [], previews = [];
-  await mountSchoolWorksheets(library, {
-    demo: true, role: "district_admin", schools: [{ id: "north", name: "North" }, { id: "south", name: "South" }],
-    api: () => assert.fail("A demo must not contact the server"), onAction: (...args) => actions.push(args),
-    onPreviewChange: (...args) => previews.push(args)
+  const actions = [];
+  const preview = (role, schoolId = "north") => mountSchoolWorksheets(library, {
+    demo: true, role: role === "readonly" ? "staff" : role, session: { canEdit: role !== "readonly" },
+    schools: [{ id: schoolId, name: schoolId }],
+    api: () => assert.fail("A demo must not contact the server"), onAction: (...args) => actions.push(args)
   });
-  const preview = role => change("[data-preview-role]", role);
+  await preview("district_admin");
+  assert.doesNotMatch(host.innerHTML, /data-preview-role/);
   await click("permissions");
   await set("schoolCanManage", false);
   await set("educatorsCanCustomize", true);
@@ -244,12 +245,10 @@ test("district-level demo controls change only the chosen school and respect per
     await preview("staff");
     assert.equal(host.innerHTML.includes("Private educator title"), granted);
   }
-  await change("[data-school]", "south");
-  assert.deepEqual(previews.at(-1), ["south", "staff"]);
+  await preview("staff", "south");
   assert.doesNotMatch(host.innerHTML, /Private educator title|data-studio="new"/);
   assert.match(host.innerHTML, /data-studio="assign"/);
-  await preview("school_admin");
-  assert.deepEqual(previews.at(-1), ["south", "school_admin"]);
+  await preview("school_admin", "south");
   assert.match(host.innerHTML, /data-studio="permissions"/);
 });
 
