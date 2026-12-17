@@ -95,7 +95,7 @@ test("overview, paginated student list and every queue tab render deadline colum
     fetch: async (path) => new Response(JSON.stringify(path === "/api/bootstrap" ? {
       session: { name: "Administrator", role: "district_admin", district: "District" }, entitled: true,
       account: { canManage: false, ai: { mode: "none" }, billing: null }, requests: [], audit: [], schools: ["School"],
-    } : { students, cursor: "" })),
+    } : path.startsWith("/api/privacy/requests") ? { requests: [], cursor: null } : { students, cursor: "" })),
   });
   try {
     await import("../public/app.mjs?due-date-ui");

@@ -4,6 +4,10 @@ A Colorado ICAP application for school administrators, built from current state-
 
 The repository includes a district landing page, administrator login, isolated fictional-data demo, staff-managed portfolios, source-mapped evidence decisions, annual reviews, domain supports, WBL records, local graduation demonstrations, reports, student-facing planning summaries, transfer indexes, full-record review packets, privacy requests, retention holds, deletion controls. Hosted subscription integration is provided by the separate private service.
 
+## Tasks and school schedules
+
+School Admins can schedule grade-level student activities and assign Educator tasks in **Tasks & schedule**, with release/due dates, automatic completion tracking and optional annual repeat. District Admins also create plans across schools, manage school-origin schedules and assign School Admin work. Workspace search can prepare an unsaved local task draft for admin review in all AI modes; instructions stay inside ICAP. See [resource authoring and schedules](docs/resource-authoring.md) for completion and role rules. Apply migration `0010_scheduled_tasks.sql` after the earlier migrations before serving this release; this repository change does not deploy it.
+
 ## Run and verify
 
 Requires Node.js 24 or newer. Run `npm ci` first to install the pinned browser PDF and HEIC decoders. The server uses no third-party runtime framework.
@@ -14,7 +18,7 @@ npm run check
 npm run dev
 ```
 
-Open `http://127.0.0.1:8787`. `/demo` opens Colorful Colorado Schools, the fictional demo district, as a demo administrator with exactly 100 fictional students in memory. Prominent Try It buttons on the homepage and login page enter this workspace without application credentials. The top-right school logo sits beside a “…” account menu showing the signed-in identity and role, Account settings and Sign out. Demo account settings include full district administrator controls; live Educators (staff) see their own permissions and district policy, while school administrators see school-level access controls. `/login` accepts the generated `.dev-access-key` for the local administrator. Local real-mode test records persist in `.local-dev.sqlite`. Both files are ignored by Git. The dev server binds loopback only and adapts Secure cookies for local HTTP; that adaptation is never included in the production Worker.
+Open `http://127.0.0.1:8787`. `/demo` opens Colorful Colorado Schools, the fictional demo district, as a demo administrator with exactly 100 fictional students in memory. The fictional roster includes 300 resource forms across six templates, with completed responses, work in progress and planned activities; the ninth-grade career schedule starts with 15 of 25 students completed. These examples live only in browser memory and do not seed the student database. Prominent Try It buttons on the homepage and login page enter this workspace without application credentials. The top-right school logo sits beside a “…” account menu showing the signed-in identity and role, Account settings and Sign out. Demo account settings include full district administrator controls; live Educators (staff) see their own permissions and district policy, while school administrators see school-level access controls. `/login` accepts the generated `.dev-access-key` for the local administrator. Local real-mode test records persist in `.local-dev.sqlite`. Both files are ignored by Git. The dev server binds loopback only and adapts Secure cookies for local HTTP; that adaptation is never included in the production Worker.
 
 `npm run build` embeds the whitelisted public assets and authored modules into `dist/server/index.js`. No secrets, local database or source-test harness are bundled. The generated server is a Cloudflare Worker ESM with a default `fetch` handler. Production uses a real private D1 binding.
 
@@ -257,3 +261,16 @@ Full AI and Safe AI can help users choose a topic, break a prompt into small ste
 The ICAP guide’s **Worksheet assignment progress** view shows completed and outstanding copies for each bulk assignment, with grade, school and status filters and direct links to each student’s worksheet or portfolio. Completed means staff marked the worksheet Recorded with a saved response or uploaded page. Counts reflect the current authenticated scope; worksheet completion does not approve documentation or learning evidence. Earlier copies without a bulk ID are labeled separately from new assignment groups.
 
 Future additions use the versioned resource catalog and immutable published-version manifest. See [resource authoring](docs/resource-authoring.md) for source review, publication, compatibility and print checks.
+
+
+## Verified privacy maintenance
+
+Migration `0008_privacy_operations.sql` adds scoped amendment history and explicit service-end retrieval mode. The [deployment guide](docs/district-deployment.md#privacy-maintenance-release) covers setup and limitations. Production destruction requires a stable encrypted `DELETION_HMAC_KEY` (at least 48 characters), backed up with restricted recovery material.
+
+Privacy & access offers request-linked corrections without requiring ordinary billing or license entitlement. Administrators can correct profile/plan facts, evidence metadata, request-bound corrected copies and approved mistaken artifacts/worksheets; preservation checks remain transactional. Whole-student deletion minimizes active residual identifiers, and an authorized legacy-minimization operation converts earlier raw tombstones. Active-store deletion does not certify backup or downstream disposal. Full-record packets include amendment history and a superseded-history notice. Complete District review of originals and secure delivery remains necessary.
+
+Service end & retrieval records agreement dates independently of billing and stops routine operations/inference/reminders. Scoped retrieval, verified corrections, holds and approved destruction remain available. SSO sign-out goes through the fixed Cloudflare Access logout URL after local cleanup. Test configured identity, backups and actual provider terms before production use.
+
+### Privacy request workflow
+
+Migration `0009_privacy_request_workflow.sql` adds the administrator request queue and detail workflow: filtered deadlines, assigned owners, identity/rights verification references, correction history, response review, actual delivery evidence and documented closure/reopening. Existing cases retain their original status without invented evidence. Saves use conflict checks and student-linked event history. Response preparation does not send or mark a response delivered. See the [deployment and operating details](docs/district-deployment.md#privacy-request-queue-and-case-workflow).

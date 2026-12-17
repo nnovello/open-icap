@@ -1,3 +1,4 @@
+import { listTasks, taskDetail, saveTask, completeEducatorTask, taskToday, taskCurrentYear } from './tasks.mjs';
 import {
   HttpError,
   fail,
@@ -36,6 +37,8 @@ import { validateReminders } from "../public/reminder-policy.mjs";
 import { reminderPolicy, reminderDeliveryConfigured, sendScheduledReminders } from "./reminders.mjs";
 
 import { listEvidence, uploadEvidence, evidenceContent } from "./evidence.mjs";
+import { correctRecord, deletionFingerprint, recordWasDeleted, minimizeLegacyDeletions, serviceLifecycle, saveServiceLifecycle, requireActiveService } from "./privacy-operations.mjs";
+import { privacyRequestDetail, updatePrivacyRequest, createPrivacyRequest } from "./privacy-requests.mjs";
 import { DISTRICT_LOGO_MAX_BYTES, checkDistrictLogo } from "../public/district-branding.mjs";
 
 import { invitationRequestLimit, pruneInvitationRateLimits } from "./invitation-security.mjs";
@@ -243,7 +246,7 @@ async function requestList(db, m) {
   return all(
     q(
       db,
-      `SELECT p.* FROM privacy_requests p JOIN students s ON s.tenant_id=p.tenant_id AND s.id=p.student_id WHERE ${scope.sql} ORDER BY p.received DESC LIMIT 500`,
+      `SELECT p.*,s.version AS record_version FROM privacy_requests p JOIN students s ON s.tenant_id=p.tenant_id AND s.id=p.student_id WHERE ${scope.sql} ORDER BY CASE WHEN p.status IN ('Identity review','Verified · in progress') THEN 0 ELSE 1 END,p.received DESC,p.id LIMIT 500`,
       ...scope.args,
     ),
   );
@@ -302,6 +305,7 @@ async function accountSummary(db, m, tenant, env) {
   const { recipients, ...reminderView } = reminders;
   return {
     canManage,
+    lifecycle: canManage ? await serviceLifecycle(db, tenant.id) : { state: (await serviceLifecycle(db, tenant.id)).state },
     districtLicense: await districtLicenseSummary(db, tenant, env),
     staff: await staffSummary(db, m, env),
     settingsAudit: isAdmin(m) ? await all(q(db, `SELECT a.created_at,a.action,a.actor FROM audit_events a WHERE ${m.role === "district_admin" ? "a.tenant_id=?" : "a.tenant_id=? AND a.school_id=?"} AND (a.action LIKE 'Staff %' OR a.action LIKE 'AI mode%' OR a.action LIKE 'Assigned staff reminder%' OR a.action LIKE 'District logo%') ORDER BY a.created_at DESC,a.id DESC LIMIT 100`, ...(m.role === "district_admin" ? [m.tenant_id] : [m.tenant_id, m.school_id]))) : [],
@@ -418,6 +422,7 @@ async function aiQuestions(req, env, db, m, tenant) {
   policy = await accountPolicy(db, tenant.id);
   check(policy);
   const suggestion = await generateAIQuestions(env, policy.ai_mode, data.field);
+  await requireActiveService(db, tenant.id);
   // A response produced under a revoked policy must not reach a stale tab.
   check(await accountPolicy(db, tenant.id));
   return response({ suggestion, mode: policy.ai_mode, version: policy.version });
@@ -452,6 +457,7 @@ async function aiSearch(req, env, db, m, tenant) {
   policy = await accountPolicy(db, tenant.id);
   check(policy);
   const answer = await generateSearchAnswer(env, policy.ai_mode, context);
+  await requireActiveService(db, tenant.id);
   check(await accountPolicy(db, tenant.id));
   // Queries and answers are intentionally absent from persistent logs/audits.
   return response({ answer, aliases: context.aliases, facts: context.facts, individual: context.individual, matches: context.matches, sources: context.sources, page: context.page,
@@ -680,7 +686,7 @@ export async function route(
           "DELETE FROM sessions WHERE token_hash=?",
           await hash(cookie),
         ).run();
-      return response({ ok: true }, 200, {
+      return response({ ok: true, logoutUrl: env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD ? "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(u.origin + "/login") : "/login" }, 200, {
         "Set-Cookie":
           "__Host-icap=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0",
       });
@@ -696,13 +702,15 @@ export async function route(
     if (path === "/api/bootstrap" && req.method === "GET")
       return response({
         session: {
+          id: m.id,
+          schoolId: m.school_id,
           name: m.name,
           district: tenant.name,
           role: m.role,
           ...(m.role === "staff" ? { ownerName: m.owner_name, canEdit: Boolean(m.can_edit), canReassign: Boolean(m.can_reassign) } : {}),
           edition: tenant.edition,
         },
-        entitled: entitled(tenant) && await districtLicensePermitted(db, tenant, env),
+        entitled: entitled(tenant) && await districtLicensePermitted(db, tenant, env) && (await serviceLifecycle(db, tenant.id)).state === "active",
         account: await accountSummary(db, m, tenant, env),
         schools: (
           await all(
@@ -742,12 +750,49 @@ export async function route(
       return saveAccount(req, env, db, m, tenant);
     if (path === "/api/account/reminders" && req.method === "PUT")
       return saveReminders(req, env, db, m, tenant);
+    if (path === "/api/account/lifecycle" && req.method === "PUT") {
+      await saveServiceLifecycle(db, m, await bodyJson(req));
+      return response(await accountSummary(db, m, tenant, env));
+    }
+    if (path === "/api/privacy/minimize-deletions" && req.method === "POST") return response(await minimizeLegacyDeletions(db, env, m));
+    if (path === "/api/privacy/requests" && req.method === "GET") {
+      if (!isAdmin(m)) fail(403, "Administrators manage privacy requests.");
+      const scope = memberScope(m), after = u.searchParams.get("after") || "";
+      const rows = await all(q(db, `SELECT p.*,s.version AS record_version FROM privacy_requests p JOIN students s ON s.tenant_id=p.tenant_id AND s.id=p.student_id WHERE ${scope.sql} AND p.id>? ORDER BY p.id LIMIT 101`, ...scope.args, after));
+      return response({ requests: rows.slice(0,100), cursor: rows.length > 100 ? rows[99].id : null });
+    }
+    const privacyRequestMatch = path.match(/^\/api\/privacy\/requests\/([^/]+)$/);
+    if (privacyRequestMatch && ["GET", "PUT"].includes(req.method)) {
+      // Legacy request IDs were arbitrary bounded text. Preserve access through
+      // encoded path segments; the database lookup still enforces membership.
+      let requestId;
+      try { requestId = decodeURIComponent(privacyRequestMatch[1]); }
+      catch { fail(400, "Invalid request ID encoding."); }
+      requestId = textField(requestId, "request ID", 80, true);
+      if (req.method === "GET") return response(await privacyRequestDetail(db, m, requestId, u.searchParams.get("before") || ""));
+      return response(await updatePrivacyRequest(db, m, requestId, await bodyJson(req)));
+    }
+    const correctedCopyMatch = path.match(/^\/api\/corrections\/([A-Za-z0-9_-]+)\/evidence$/);
+    if (correctedCopyMatch && req.method === 'POST') {
+      if (!isAdmin(m)) fail(403, 'Administrators manage verified corrections.');
+      const row = await scopedStudent(db, m, correctedCopyMatch[1]);
+      const result = await uploadEvidence(req, db, m, row, { correction: true });
+      return response({ ...result, audit: await auditList(db, m) }, 201);
+    }
+    const correctionMatch = path.match(/^\/api\/corrections\/([A-Za-z0-9_-]+)$/);
+    if (correctionMatch && req.method === "POST") {
+      const row = await scopedStudent(db, m, correctionMatch[1]);
+      const result = await correctRecord(db, m, row, await bodyJson(req), validateStudent);
+      return response({ ...result, audit: await auditList(db, m), requests: await requestList(db, m) });
+    }
+
     const evidenceMatch = path.match(/^\/api\/students\/([A-Za-z0-9_-]+)\/evidence(?:\/([A-Za-z0-9_-]+)\/content)?$/);
     if (evidenceMatch) {
       const row = await scopedStudent(db, m, evidenceMatch[1]);
       if (!evidenceMatch[2] && req.method === "GET")
         return response(await listEvidence(db, m.tenant_id, row.id, u.searchParams.get("after") || ""));
       if (!evidenceMatch[2] && req.method === "POST") {
+        await requireActiveService(db, tenant.id);
         await requireDistrictLicense(db, tenant, env);
         if (!entitled(tenant)) fail(402, "An active account is required to add evidence. Existing documents remain available.");
         requirePortfolioEdit(m, JSON.parse(row.payload));
@@ -825,15 +870,16 @@ export async function route(
       if (d.confirmName !== s.name || d.confirm !== true)
         fail(400, "Confirm the student name and permanent deletion.");
       const deletionId = token();
+      const suppression = await deletionFingerprint(env, m.tenant_id, row.id);
       const results = await db.batch([
         q(
           db,
           "INSERT INTO deletion_tombstones(id,tenant_id,student_id,actor_id,reason) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM privacy_requests WHERE tenant_id=? AND student_id=? AND status IN ('Identity review','Verified · in progress')) AND NOT EXISTS(SELECT 1 FROM retention_holds WHERE tenant_id=? AND student_id=? AND released_at IS NULL)",
           deletionId,
           m.tenant_id,
-          row.id,
+          suppression,
           m.id,
-          reason,
+          "approved-district-destruction",
           m.tenant_id,
           row.id,
           m.tenant_id,
@@ -867,84 +913,22 @@ export async function route(
           row.id,
           deletionId,
         ),
-        q(
-          db,
-          "INSERT INTO audit_events(id,tenant_id,school_id,actor_id,actor,action,student_id) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM deletion_tombstones WHERE id=?)",
-          token(),
-          m.tenant_id,
-          row.school_id,
-          m.id,
-          m.name,
-          "Record permanently deleted; restore tombstone recorded",
-          row.id,
-          deletionId,
-        ),
+        q(db, "DELETE FROM audit_events WHERE tenant_id=? AND student_id=? AND EXISTS(SELECT 1 FROM deletion_tombstones WHERE id=?)", m.tenant_id, row.id, deletionId),
+        q(db, "INSERT INTO audit_events(id,tenant_id,actor_id,actor,action) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM deletion_tombstones WHERE id=?)", token(), m.tenant_id, m.id, m.name, "Approved active record deletion; keyed restore suppression recorded", deletionId),
       ]);
       if (!results[0].meta.changes)
         fail(
           409,
           "An open inspection/correction request or retention hold prevents deletion.",
         );
-      return response({ ok: true });
+      return response({ ok: true, scope: "active_database", backupAndProviderDisposal: "pending_separate_verification" });
     }
     if (path === "/api/privacy" && req.method === "POST") {
       if (!isAdmin(m)) fail(403, "Administrators manage privacy requests.");
       const { request: raw } = await bodyJson(req);
-      if (
-        !raw ||
-        !["Access", "Correction"].includes(raw.type) ||
-        ![
-          "Identity review",
-          "Verified · in progress",
-          "Responded",
-          "Closed",
-        ].includes(raw.status)
-      )
-        fail(400, "Invalid privacy request.");
-      const student = await scopedStudent(
-        db,
-        m,
-        textField(raw.student_id, "student", 80, true),
-      );
-      const id = textField(raw.id, "request ID", 80, true);
-      const received = validDate(raw.received, true),
-        date = new Date(received + "T12:00:00Z");
-      date.setUTCDate(date.getUTCDate() + 45);
-      const existing = await q(
-        db,
-        "SELECT student_id FROM privacy_requests WHERE tenant_id=? AND id=?",
-        m.tenant_id,
-        id,
-      ).first();
-      if (existing && existing.student_id !== student.id)
-        fail(409, "A request cannot move to another student.");
-      await db.batch([
-        q(
-          db,
-          "INSERT INTO privacy_requests(id,tenant_id,student_id,type,received,due,requester,status,note) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id,id) DO UPDATE SET status=excluded.status,note=excluded.note",
-          id,
-          m.tenant_id,
-          student.id,
-          raw.type,
-          received,
-          date.toISOString().slice(0, 10),
-          textField(raw.requester, "requester", 100, true),
-          raw.status,
-          textField(raw.note || "", "process note", 2000),
-        ),
-        q(
-          db,
-          "INSERT INTO audit_events(id,tenant_id,school_id,actor_id,actor,action,student_id) VALUES(?,?,?,?,?,?,?)",
-          token(),
-          m.tenant_id,
-          student.school_id,
-          m.id,
-          m.name,
-          "Privacy request recorded or updated",
-          student.id,
-        ),
-      ]);
-      return response({ requests: await requestList(db, m) });
+      const student = await scopedStudent(db, m, textField(raw?.student_id, "student", 80, true));
+      const id = await createPrivacyRequest(db, m, student, raw);
+      return response({ requests: await requestList(db, m), detail: await privacyRequestDetail(db, m, id) });
     }
     if (path === "/api/recovery" && req.method === "GET") {
       await audit(db, m, "Record retrieval index accessed");
@@ -1031,6 +1015,9 @@ export async function route(
             notice:
               "This handling label does not limit student or parent access rights. Staff review required before disclosure. Includes staff notes and record history. Obtain referenced evidence separately from its approved custodian. Review third-party information and applicable redactions with the school records officer.",
             student: JSON.parse(row.payload),
+            scheduleEntries: await all(q(db, "SELECT academic_year,entered_at FROM student_schedule_entries WHERE tenant_id=? AND student_id=? ORDER BY academic_year",m.tenant_id,row.id)),
+            correctionNotice: "Historical snapshots may contain superseded factual information. Consult amendments before disclosure. Targeted removals cover active snapshots; backups and external copies require separate handling.",
+            amendments: await all(q(db, "SELECT request_id,kind,note,actor,created_at FROM record_amendments WHERE tenant_id=? AND student_id=? ORDER BY created_at,id", m.tenant_id, row.id)),
             evidence: await all(q(db, "SELECT id,student_id,requirement_id,academic_year,filename,content_type,byte_size,sha256,note,uploaded_by,uploader_name,created_at FROM evidence_documents WHERE tenant_id=? AND student_id=? ORDER BY created_at", m.tenant_id, row.id)),
             versions: versions.map((v) => ({
               ...v,
@@ -1044,6 +1031,7 @@ export async function route(
                 row.id,
               ),
             ),
+            requestActivity: await all(q(db, "SELECT request_id,request_version,kind,actor,detail,created_at FROM privacy_request_events WHERE tenant_id=? AND student_id=? ORDER BY created_at,request_id,request_version", m.tenant_id, row.id)),
             disclosures: await all(
               q(
                 db,
@@ -1108,12 +1096,21 @@ export async function route(
         if (!env.HOSTED_SERVICES?.billing) fail(503, "Hosted billing is provided by the separate Advocate cloud service.");
         return env.HOSTED_SERVICES.billing(req, env, db, m, tenant, path);
       }
+    await requireActiveService(db, tenant.id);
     await requireDistrictLicense(db, tenant, env);
     if (!entitled(tenant))
       fail(
         402,
         "A hosted subscription is required. Record retrieval remains available.",
       );
+    if (path === "/api/tasks" && req.method === "GET") return response(await listTasks(db,m,u.searchParams.get("year") || taskCurrentYear(),taskToday()));
+    if (path === "/api/tasks" && req.method === "POST") return response(await saveTask(db,m,await bodyJson(req)),201);
+    const taskMatch = path.match(/^\/api\/tasks\/([A-Za-z0-9_-]+)(?:\/(completion))?$/);
+    if (taskMatch) {
+      if (taskMatch[2] && req.method === "PUT") return response(await completeEducatorTask(db,m,taskMatch[1],await bodyJson(req),taskToday()));
+      if (!taskMatch[2] && req.method === "GET") return response(await taskDetail(db,m,taskMatch[1],u.searchParams.get("year") || taskCurrentYear(),taskToday(),Number(u.searchParams.get("page") || 0)));
+      if (!taskMatch[2] && req.method === "PUT") return response(await saveTask(db,m,await bodyJson(req),taskMatch[1]));
+    }
     const rolloverMatch = path.match(/^\/api\/rollover\/([A-Za-z0-9_-]+)$/);
     if (rolloverMatch && req.method === "POST") {
       if (!isAdmin(m)) fail(403, "Administrators manage academic year rollover.");
@@ -1200,15 +1197,7 @@ export async function route(
       }
       const school = await schoolFor(db, m, s.school);
       s.version = 1;
-      if (
-        await q(
-          db,
-          "SELECT id FROM deletion_tombstones WHERE tenant_id=? AND student_id=?",
-          m.tenant_id,
-          s.id,
-        ).first()
-      )
-        fail(409, "A deleted record identifier cannot be reused.");
+      if (await recordWasDeleted(db, env, m.tenant_id, s.id)) fail(409, "A deleted record identifier cannot be reused.");
       const count = await q(
         db,
         "SELECT COUNT(*) AS n FROM students WHERE tenant_id=?",

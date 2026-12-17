@@ -52,7 +52,7 @@ export function restoreStudentAliases(answer, aliases, students, visible) {
   return answer.replace(/\bStudent \d{3,}\b/gi, (label) => names.get(label.toLowerCase()) || label);
 }
 
-export function mountAISearch(container, { policy, getPolicy, students, request, demo = false, paid = true, onQuery, displayResult = displaySearchResult, canExplain = () => true, files = [], onFiles = () => {}, onEvidence = async () => {}, initialDetailsVisible = false }) {
+export function mountAISearch(container, { policy, getPolicy, students, request, demo = false, paid = true, onQuery, displayResult = displaySearchResult, canExplain = () => true, files = [], onFiles = () => {}, onEvidence = async () => {}, initialDetailsVisible = false, onTaskDraft = null, isTaskCommand = () => false }) {
   if (!container) return () => {};
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -88,7 +88,7 @@ export function mountAISearch(container, { policy, getPolicy, students, request,
     "Full AI · identifying details stay in ICAP. OpenAI sees requirement statuses under temporary student labels, never uploaded evidence." : policy.mode === "safe" ?
     "Safe AI · identifying details stay in ICAP. The private model sees requirement statuses under temporary student labels, never uploaded evidence." : "No AI · results come from local records and authored guidance.";
   const heading = () => `<div class="search-results-head"><strong>${policy.mode === "none" ? "Search your workspace" : "Ask your workspace"}</strong><div class="search-results-controls"><span class="privacy-toggle search-privacy-toggle"><button type="button" class="search-results-privacy" data-search-privacy aria-pressed="${detailsVisible}" aria-label="${detailsVisible ? "Hide" : "Reveal"} student details in search results" aria-describedby="privacy-tip-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0 ${detailsVisible ? "M3 3l18 18" : ""}"/></svg><span>${detailsVisible ? "Hide details" : "Show details"}</span></button><span class="privacy-tooltip" id="privacy-tip-search" role="tooltip">Click to ${detailsVisible ? "hide" : "reveal"} full student names and other student personal information in these search results. Student identity data is encrypted.</span></span><button type="button" class="icon-button" data-search-close aria-label="Close search results">×</button></div></div><p class="search-privacy">${escapeSearch(note)}</p>`;
-  const hints = () => show(`${heading()}<p class="search-hint">Try a question</p><div class="search-examples">${["How many students are tier 3?", "What are the ICAP requirements?", "Which annual reviews are missing?"].map((text) => `<button type="button" data-search-example="${escapeSearch(text)}">${escapeSearch(text)}</button>`).join("")}</div>`);
+  const hints = () => show(`${heading()}<p class="search-hint">Try a question</p><div class="search-examples">${["How many students are tier 3?", "What are the ICAP requirements?", "Which annual reviews are missing?", ...(onTaskDraft ? ["Assign career exploration to all 9th graders, due November 30"] : [])].map((text) => `<button type="button" data-search-example="${escapeSearch(text)}">${escapeSearch(text)}</button>`).join("")}</div>`);
   const resultsMarkup = (rawResult) => { const result = displayResult(rawResult, detailsVisible); return `${heading()}<div class="search-facts"><span class="eyebrow">FROM YOUR WORKSPACE</span><p>${escapeSearch(result.facts)}</p></div>
     <div class="search-ai-output" role="status" aria-live="polite"></div>
     <div class="search-result-links">${result.matches.map((s) => `<button type="button" class="btn small" data-student="${escapeSearch(s.id)}">Open ${escapeSearch(s.name)}</button>`).join("")}<button type="button" class="btn small" data-page="${escapeSearch(result.page)}">${result.sources.length ? "Review requirements & sources" : "Explore related records"}</button></div>`; };
@@ -202,6 +202,17 @@ export function mountAISearch(container, { policy, getPolicy, students, request,
       return;
     }
     if (!query) { hints(); return; }
+    if (isTaskCommand(query)) {
+      const commandSerial=++serial; pending?.abort();
+      if (!onTaskDraft) { show(`${heading()}<p>Only school and district administrators can schedule requirements and assign educator tasks. Open Tasks & schedule to see your assigned work.</p>`); return; }
+      show(`${heading()}<p role="status">Preparing a local task draft for review…</p>`);
+      try {
+        const handled = await onTaskDraft(query,() => !signal.aborted && serial === commandSerial);
+        if (handled && !signal.aborted) close();
+        else if (!handled && !signal.aborted) show(`${heading()}<p>Open Tasks & schedule to choose the group, activity and dates.</p>`);
+      } catch(error) { if (!signal.aborted) show(`${heading()}<p role="alert">${escapeSearch(error.message)}</p>`); }
+      return;
+    }
     pending?.abort();
     const id = ++serial;
     const current = getPolicy();

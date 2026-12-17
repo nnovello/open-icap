@@ -102,7 +102,7 @@ test("workspace masks student details, preserves staff identities, and gates stu
         requests: [{ id: "r1", student_id: student.id, type: "Access", requester: secret, received: "2026-11-20", due: "2027-01-04", status: "Identity review" }],
         audit: [{ created_at: "2026-11-20T12:00:00Z", actor: "Private Administrator", action: secret, student_id: student.id }],
         schools: [student.school],
-      } : path.includes("/evidence") ? { documents: [], cursor: null } : { students, cursor: "" };
+      } : path.startsWith("/api/privacy/requests") ? { requests: [{ id: "r1", student_id: student.id, type: "Access", requester: secret, received: "2026-11-20", due: "2027-01-04", status: "Identity review" }], cursor: null } : path.includes("/evidence") ? { documents: [], cursor: null } : { students, cursor: "" };
       return new Response(JSON.stringify(payload));
     },
   });
@@ -144,7 +144,7 @@ test("workspace masks student details, preserves staff identities, and gates stu
       assertMasked();
     }
     click({ action: "student-tab", value: "overview" });
-    for (const action of ["review", "edit-plan", "export", "choose-export", "privacy-request", "request-status", "add-student", "csv"]) {
+    for (const action of ["review", "edit-plan", "export", "choose-export", "privacy-request", "privacy-step", "add-student", "csv"]) {
       click({ action, id: student.id, req: "career" });
       assert.match(elements["#modal"].innerHTML, /Student information is hidden/);
       assert.ok(!elements["#modal"].innerHTML.includes("<form"));

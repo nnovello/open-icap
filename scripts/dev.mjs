@@ -41,6 +41,12 @@ sqlite
 sqlite.exec(readFileSync(path.join(root, "drizzle/0006_district_license.sql"), "utf8"));
 if (!sqlite.prepare("PRAGMA table_info(staff_access)").all().some((column) => column.name === "role"))
   sqlite.exec(readFileSync(path.join(root, "drizzle/0007_school_admin_roles.sql"), "utf8"));
+if (!sqlite.prepare("SELECT name FROM sqlite_master WHERE name='record_amendments'").get())
+  sqlite.exec(readFileSync(path.join(root, "drizzle/0008_privacy_operations.sql"), "utf8"));
+if (!sqlite.prepare("PRAGMA table_info(privacy_requests)").all().some((column) => column.name === "workflow"))
+  sqlite.exec(readFileSync(path.join(root, "drizzle/0009_privacy_request_workflow.sql"), "utf8"));
+if (!sqlite.prepare("SELECT name FROM sqlite_master WHERE name='scheduled_tasks'").get())
+  sqlite.exec(readFileSync(path.join(root, "drizzle/0010_scheduled_tasks.sql"), "utf8"));
 let key;
 const keyPath = path.join(root, ".dev-access-key");
 if (existsSync(keyPath)) key = readFileSync(keyPath, "utf8").trim();

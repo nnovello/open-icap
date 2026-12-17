@@ -12,6 +12,14 @@ import worker from "../src/worker.mjs";
 const date = new Date("2026-11-23T16:00:00Z"); // Monday, 09:00 Denver.
 const contact = { name: "Assigned counselor", email: "staff@school.example", schoolId: "a1" };
 const policy = (extra = {}) => ({ ...defaultReminders(), everyWeeks: 1, criticalDays: [7, 1], recipients: [contact], ...extra });
+test('scheduled reminders stop for canceled hosted billing and explicit retrieval mode', async () => {
+  const { save, insert, env, sql } = setup(); save(policy()); insert(student());
+  let calls = 0; const fetcher = async () => { calls++; return Response.json({ id: 'simulated' }); };
+  sql.exec("UPDATE tenants SET edition='hosted',billing_status='canceled',licensed_students=100,paid_until=4102444800 WHERE id='a'");
+  assert.equal((await sendScheduledReminders(env,date,fetcher)).sent,0); assert.equal(calls,0);
+  sql.exec("UPDATE tenants SET billing_status='active' WHERE id='a'; INSERT INTO service_lifecycle(tenant_id,state,authority_reference,updated_by) VALUES('a','retrieval','Signed end instruction','admin')");
+  assert.equal((await sendScheduledReminders(env,date,fetcher)).sent,0); assert.equal(calls,0);
+});
 function student(id = "s1", school = "a1", owner = contact.name) {
   const payload = emptyStudent({ id, name: "Confidential Student " + id, school: "Private school", grade: 11, owner });
   payload.supports = [{ id: "task1", title: "Private assignment text", due: "2026-11-24", owner, status: "Active" }];
@@ -20,7 +28,7 @@ function student(id = "s1", school = "a1", owner = contact.name) {
 function setup(extra = {}) {
   const sql = new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON");
-  for (const migration of ["0000_initial", "0001_account_settings", "0002_reminders"])
+  for (const migration of ["0000_initial", "0001_account_settings", "0002_reminders", "0005_staff_access", "0007_school_admin_roles", "0008_privacy_operations", "0010_scheduled_tasks"])
     sql.exec(readFileSync(new URL(`../drizzle/${migration}.sql`, import.meta.url), "utf8"));
   sql.exec("INSERT INTO tenants(id,name,edition) VALUES('a','District A','self_hosted'),('b','District B','self_hosted'); INSERT INTO schools(id,tenant_id,name) VALUES('a1','a','School A'),('a2','a','School A2'),('b1','b','School B'); INSERT INTO memberships(id,tenant_id,subject,name,role) VALUES('admin','a','issuer|admin','Admin','district_admin'),('other','b','issuer|other','Other','district_admin');");
   const save = (value, tenant = "a") => sql.prepare("INSERT INTO reminder_settings(tenant_id,payload,version,mutation_id,updated_by) VALUES(?,?,1,'seed',?) ON CONFLICT(tenant_id) DO UPDATE SET payload=excluded.payload").run(tenant, JSON.stringify(value), tenant === "a" ? "admin" : "other");

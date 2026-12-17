@@ -10,6 +10,7 @@
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Open ICAP<span class="brand-dot">.</span></a>
     <p class="eyebrow" style="margin-top: 30px">PRIVACY BY PURPOSE</p>
     <h1>School records stay under school control.</h1>
+    <p>Application notice version 2026-11-30. This describes the software design. A hosted operator must also supply the completed service-specific notice and agreements.</p>
     <p>
       Open ICAP supports school-administered career and academic planning.
       School administrators manage records; students and families do not create
@@ -20,16 +21,16 @@
     <p>
       Student name and school identifier; school, grade and staff owner;
       postsecondary goals and annual planning; evidence references, dates and
-      reviews; uploaded evidence files and their student, requirement, year, uploader, date and file metadata; support and work-based learning records; privacy-request and
-      disclosure records. Avoid Social Security numbers, tax documents,
+      reviews and their reasons; student input, tier-review rationale, worksheet responses and learning reviews; historical portfolio snapshots; uploaded evidence files and their student, requirement, year, uploader, date and file metadata; support and work-based learning records; privacy-request and
+      disclosure records, retention holds and request-linked correction decisions; student-linked audit events and restricted deletion-suppression records. Avoid Social Security numbers, tax documents,
       financial-aid credentials, clinical information, full IEPs and information
       unrelated to planning.
     </p>
     <h2>Who can access school records</h2>
     <p>
-      Authenticated administrators with active district membership. District
+      Authenticated administrators and authorized Educators with active district membership. District
       administrators are scoped to their district; school administrators to
-      their school. The school determines legitimate educational interest and
+      their school. Educators can view only their assigned portfolio/support relationships and edit only within their granted permissions. The school determines legitimate educational interest and
       any lawful disclosure basis. Operator access uses a separately configured,
       revocable key until school identity is connected; there is no built-in
       password.
@@ -65,6 +66,8 @@
       planning summary excludes staff evidence notes; this does not remove any
       underlying rights to inspect education records.
     </p>
+    <h2>Factual corrections and mistaken records</h2>
+    <p>Administrators can link corrections to a verified Correction request in progress, including after ordinary billing or license access ends. Profile and plan corrections, evidence filename/note corrections, request-bound corrected-file copies and approved removal of mistaken files or worksheets are recorded with scoped amendment history. Other open requests and explicit holds block targeted removal. Full-record packets include a correction notice and amendment decisions; older factual snapshots may be superseded. Targeted removal also removes the relevant content or links from stored snapshots. Original files and external copies still require review and secure handling.</p>
     <h2>Retention, security and transfers</h2>
     <p>
       The school sets retention and holds; pending inspection requests must be
@@ -72,8 +75,10 @@
       windows, vendor agreements and incident response must be configured for
       the actual deployment. Document exports are prepared by authorized staff,
       who must use approved secure delivery. A transfer index is not the
-      evidence itself.
+      evidence itself. Whole-student active deletion removes portfolio history, evidence and linked request/amendment records and student-linked audit events. It records a keyed suppression fingerprint and fixed authority code, without retaining the student name or narrative in the deletion record. These fingerprints remain protected data for the approved recovery-risk period. Active deletion does not certify expiry of backups or provider copies. Legacy raw deletion records require a separate authorized minimization step.
     </p>
+    <h2>Service end and record retrieval</h2>
+    <p>District administrators can record contract-end, retrieval and destruction dates and enter retrieval/correction mode. It stops ordinary planning, inference and reminders while preserving scoped record rights and approved retention actions. Enabled reminders also stop when hosted billing is inactive. Billing cancellation alone does not establish contract termination or authorize deletion. Actual disposal dates, backup/provider expiry and notices to the district are tracked by the operator under the executed agreement.</p>
     <h2>Deployment-specific notices</h2>
     <p>
       Before collecting real records, the hosting operator must publish its

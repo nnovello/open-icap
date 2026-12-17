@@ -85,6 +85,119 @@ function insert(sql, tenant, school, s) {
     )
     .run(s.id, tenant, school, JSON.stringify(s), "seed-" + s.id);
 }
+async function verifiedCorrection(call, studentId, id = "verified-correction") {
+  const res = await call('/api/privacy', { method: 'POST', body: { request: { id, student_id: studentId, type: 'Correction', received: '2026-11-30', requester: 'Parent / guardian', status: 'Identity review', note: 'Identity and correction authority reviewed by records officer.' } } });
+  assert.equal(res.status, 200, await res.clone().text());
+  const verified = await call('/api/privacy/requests/' + id, { method: 'PUT', body: { version: 1, action: 'verify', data: { method: 'school_record', rightsHolder: 'Parent / guardian', reference: 'Restricted verification register reference', confirmed: true } } });
+  assert.equal(verified.status, 200, await verified.clone().text());
+  return id;
+}
+test('verified corrections survive expired billing and missing license without enabling ordinary writes', async () => {
+  const { sql, call, env } = await setup();
+  const student = fixtures()[0]; insert(sql, 'a', 'a1', student);
+  const requestId = await verifiedCorrection(call, student.id);
+  sql.exec("UPDATE tenants SET edition='hosted',billing_status='canceled',paid_until=0 WHERE id='a'");
+  env.DISTRICT_LICENSE_MODE = 'required';
+  const body = { requestId, kind: 'fields', version: 1, patch: { name: 'Corrected student', grade: 11 }, note: 'Verified spelling and grade correction' };
+  let r = await call('/api/corrections/' + student.id, { method: 'POST', body });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.equal((await r.json()).student.name, 'Corrected student');
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM record_amendments').get().n, 1);
+  assert.equal((await call('/api/corrections/' + student.id, { method: 'POST', body })).status, 409);
+  assert.equal((await call('/api/students/' + student.id, { method: 'PUT', body: { student, version: 2, action: 'Plan updated' } })).status, 403);
+  assert.equal((await call('/api/corrections/' + student.id, { method: 'POST', body: { ...body, version: 2, patch: { school: schools[1] } } })).status, 400);
+});
+test('corrections require verified bound requests, admin scope and current versions even for shared identifiers', async () => {
+  const { sql, call } = await setup('school_admin');
+  const own = fixtures()[0], other = fixtures()[1];
+  insert(sql, 'a', 'a1', own); insert(sql, 'a', 'a2', other); insert(sql, 'b', 'b1', { ...structuredClone(own), name: 'OTHER DISTRICT SECRET' });
+  const body = { requestId: 'verified-correction', kind: 'fields', version: 1, patch: { name: 'Corrected own name' }, note: 'Verified correction' };
+  assert.equal((await call('/api/corrections/' + own.id, { method: 'POST', body })).status, 409);
+  await verifiedCorrection(call, own.id);
+  assert.equal((await call('/api/corrections/' + other.id, { method: 'POST', body })).status, 404);
+  assert.equal((await call('/api/corrections/' + own.id, { method: 'POST', body, headers: { Origin: 'https://evil.test' } })).status, 403);
+  assert.equal((await call('/api/corrections/' + own.id, { method: 'POST', body })).status, 200);
+  assert.equal(JSON.parse(sql.prepare("SELECT payload FROM students WHERE tenant_id='b'").get().payload).name, 'OTHER DISTRICT SECRET');
+  sql.exec("UPDATE privacy_requests SET status='Closed'");
+  assert.equal((await call('/api/corrections/' + own.id, { method: 'POST', body: { ...body, version: 2 } })).status, 409);
+});
+test('targeted evidence corrections honor student scope, explicit holds and other open requests', async () => {
+  const { sql, call } = await setup(); const student = fixtures()[0]; insert(sql,'a','a1',student);
+  const upload = await (await call(`/api/students/${student.id}/evidence`, { method: 'POST', body: evidenceFormFor(student, { requirement: '' }) })).json();
+  const requestId = await verifiedCorrection(call, student.id);
+  const body = { requestId, version: 1, kind: 'evidence', documentId: upload.document.id, operation: 'metadata', patch: { filename: 'corrected.pdf', note: 'Corrected reference note' }, note: 'Verified file correction' };
+  let r = await call('/api/corrections/' + student.id, { method: 'POST', body });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.equal(sql.prepare('SELECT filename FROM evidence_documents').get().filename,'corrected.pdf');
+  assert.equal((await call('/api/corrections/' + student.id, { method: 'POST', body: { ...body, version: 2, documentId: 'known-other-district-document' } })).status,404);
+  const remove = { ...body, version: 2, operation: 'remove', confirm: true };
+  await call('/api/holds/' + student.id, { method:'POST',body:{action:'place',reason:'Preserve pending review'} });
+  assert.equal((await call('/api/corrections/' + student.id, {method:'POST',body:remove})).status,409);
+  await call('/api/holds/' + student.id, { method:'POST',body:{action:'release',reason:'Preservation resolved'} });
+  await call('/api/privacy',{method:'POST',body:{request:{id:'access',student_id:student.id,type:'Access',received:'2026-11-30',requester:'Parent',status:'Identity review'}}});
+  assert.equal((await call('/api/corrections/' + student.id, {method:'POST',body:remove})).status,409);
+  sql.exec("UPDATE privacy_requests SET status='Closed' WHERE id='access'");
+  assert.equal((await call('/api/corrections/' + student.id, {method:'POST',body:remove})).status,200);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM evidence_chunks').get().n,0);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM evidence_documents').get().n,0);
+});
+test('corrected evidence copies are request-bound and available after billing or licensing ends', async () => {
+  const {sql,call,env}=await setup();const student=fixtures()[0];insert(sql,'a','a1',student);
+  const original=await (await call(`/api/students/${student.id}/evidence`,{method:'POST',body:evidenceFormFor(student,{requirement:''})})).json();
+  await verifiedCorrection(call,student.id);
+  sql.exec("UPDATE tenants SET edition='hosted',billing_status='canceled',paid_until=0 WHERE id='a'");env.DISTRICT_LICENSE_MODE='required';
+  const form=()=>{const f=evidenceFormFor(student,{requirement:''});f.append('request_id','verified-correction');f.append('version','1');f.append('replacement_for',original.document.id);f.append('correction_note','Verified factual correction supplied in a revised original');return f;};
+  const wrong=form();wrong.set('replacement_for','known-other-student-file');
+  assert.equal((await call(`/api/corrections/${student.id}/evidence`,{method:'POST',body:wrong})).status,404);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM evidence_documents').get().n,1);
+  const result=await call(`/api/corrections/${student.id}/evidence`,{method:'POST',body:form()});assert.equal(result.status,201,await result.clone().text());
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM evidence_documents').get().n,2);
+  assert.equal(sql.prepare('SELECT kind FROM record_amendments').get().kind,'evidence:corrected-copy');
+  assert.equal((await call(`/api/corrections/${student.id}/evidence`,{method:'POST',body:form()})).status,409);
+  assert.equal((await call(`/api/students/${student.id}/evidence`,{method:'POST',body:evidenceFormFor(student)})).status,403);
+});
+test('verified worksheet removal clears obsolete content from stored history and records the decision', async () => {
+  const { sql, call } = await setup(); const student = fixtures()[0];
+  const activity = newLearningActivity(findResource('career-conversation'),{id:'mistaken-worksheet',date:'2026-11-30',owner:student.owner});
+  activity.responses[Object.keys(activity.responses)[0]]='MISTAKEN SENSITIVE RESPONSE';
+  student.learningActivities=[activity]; insert(sql,'a','a1',student);
+  sql.prepare('INSERT INTO student_versions(tenant_id,student_id,version,payload) VALUES(?,?,?,?)').run('a',student.id,1,JSON.stringify(student));
+  await verifiedCorrection(call,student.id);
+  const res=await call('/api/corrections/'+student.id,{method:'POST',body:{requestId:'verified-correction',kind:'worksheet',activityId:activity.id,operation:'remove',confirm:true,version:1,note:'Wrong worksheet recorded; removal approved'}});
+  assert.equal(res.status,200,await res.clone().text());
+  for(const row of sql.prepare('SELECT payload FROM student_versions').all()) assert.ok(!row.payload.includes('MISTAKEN SENSITIVE RESPONSE'));
+  assert.equal(sql.prepare('SELECT kind FROM record_amendments').get().kind,'worksheet:remove');
+});
+test('approved deletion minimizes active audit/tombstone data, prevents reuse and needs a stable production key',async()=>{
+  const {sql,call,env}=await setup(); const student=fixtures()[0];insert(sql,'a','a1',student);
+  await call('/api/students');
+  const body={reason:'Approved destruction for '+student.name,confirm:true,confirmName:student.name};
+  env.DISTRICT_LICENSE_MODE='required';
+  assert.equal((await call('/api/records/'+student.id,{method:'DELETE',body})).status,503);
+  env.DELETION_HMAC_KEY='stable-deletion-secret-for-test-'.repeat(3);
+  const deleted=await call('/api/records/'+student.id,{method:'DELETE',body}); assert.equal(deleted.status,200);
+  const tombstone=sql.prepare('SELECT * FROM deletion_tombstones').get();assert.match(tombstone.student_id,/^hmac:[a-f0-9]{64}$/);assert.equal(tombstone.reason,'approved-district-destruction');
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM audit_events WHERE student_id IS NOT NULL').get().n,0);
+  env.DISTRICT_LICENSE_MODE='evaluation';
+  assert.equal((await call('/api/students',{method:'POST',body:{student:emptyStudent(student)}})).status,409);
+  sql.prepare('INSERT INTO deletion_tombstones(id,tenant_id,student_id,actor_id,reason) VALUES(?,?,?,?,?)').run('legacy','a','old-student-id','admin','Old sensitive reason');
+  const minimized=await call('/api/privacy/minimize-deletions',{method:'POST',body:{}});assert.equal(minimized.status,200);
+  assert.ok(!JSON.stringify(sql.prepare('SELECT * FROM deletion_tombstones').all()).includes('Old sensitive reason'));
+});
+test('service retrieval mode blocks ordinary processing while keeping corrections and scoped retrieval',async()=>{
+  const {sql,call}=await setup();const student=fixtures()[0];insert(sql,'a','a1',student);await verifiedCorrection(call,student.id);
+  const result=await call('/api/account/lifecycle',{method:'PUT',body:{state:'retrieval',version:0,endedAt:'2026-11-30',retrievalUntil:'2026-12-30',destructionDue:'2027-01-29',authorityReference:'Fictional signed district agreement'}});assert.equal(result.status,200,await result.clone().text());
+  assert.equal((await call('/api/students')).status,403);assert.equal((await call('/api/recovery')).status,200);
+  assert.equal((await call('/api/corrections/'+student.id,{method:'POST',body:{kind:'fields',requestId:'verified-correction',version:1,patch:{name:'Corrected after termination'},note:'Verified correction'}})).status,200);
+  const bootstrap=await (await call('/api/bootstrap')).json();assert.equal(bootstrap.entitled,false);
+});
+test('logout returns only a fixed Access logout destination when school SSO is configured',async()=>{
+  const {call,env}=await setup();
+  assert.equal((await (await call('/auth/logout',{method:'POST',body:{}})).json()).logoutUrl,'/login');
+  env.ACCESS_TEAM_DOMAIN='test.cloudflareaccess.com';env.ACCESS_AUD='audience';
+  const result=await call('/auth/logout',{method:'POST',body:{returnTo:'https://evil.test'}});
+  assert.equal(result.status,200);assert.equal((await result.json()).logoutUrl,'/cdn-cgi/access/logout?returnTo='+encodeURIComponent(origin+'/login'));
+});
 test("worksheet edits, handwritten uploads and shared artifacts stay scoped to the student, year and district", async () => {
   const { sql, call } = await setup();
   const student = fixtures()[0], resource = findResource("career-conversation");
