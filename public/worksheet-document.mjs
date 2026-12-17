@@ -18,6 +18,7 @@ export function worksheetSourceLinks(resource) {
 // are accepted. Callers decide whether recorded answers are approved to share.
 export function renderWorksheetBody(resource, { answers = {}, context = {}, mode = "blank", date = "" } = {}) {
   const e = worksheetEscape;
+  if (resource.custom) return customWorksheetBody(resource, answers, mode, date);
   if (resource.conversation && mode === "blank") return conversationPage(resource);
   const safeContext = new Set(["goal", "benchmark", "studentVoice", "nextStep", "annualChanges"]);
   return `<div class="worksheet" data-question-count="${resource.questions.length}"><p class="worksheet-purpose">${e(resource.purpose)}</p><p class="worksheet-instructions"><strong>About ${e(resource.minutes)} minutes.</strong> Choose a topic idea or your own. A short note is enough. Examples are made up: use your own answer. “Not sure yet” is welcome. You may discuss, dictate or draw instead.</p>${date ? `<p class="worksheet-date">Worksheet date: ${e(date)}</p>` : '<p class="worksheet-date">Name / school reference: __________________________ &nbsp; Date: ______________</p>'}${resource.reading ? `<aside class="worksheet-reading">${e(resource.reading)}</aside>` : ""}${resource.questions.map((question, index) => {
@@ -25,6 +26,35 @@ export function renderWorksheetBody(resource, { answers = {}, context = {}, mode
     const related = mode === "completed" && !answer && safeContext.has(question.contextKey) ? context[question.contextKey] : "";
     return `<section class="worksheet-question"><h2>${index + 1}. ${e(question.text)}</h2>${question.topics?.length ? worksheetQuestionGuidance(question) : `<p class="worksheet-hint">${e(question.hint)}</p>`}${related ? `<p class="worksheet-context"><strong>Planning context recorded by staff:</strong> ${e(related)}</p>` : ""}<div class="worksheet-answer">${answer ? `<p>${e(answer)}</p>` : ""}</div></section>`;
   }).join("")}<div class="worksheet-sources"><p><strong>Official government references:</strong> ${worksheetSourceLinks(resource)}</p><p>Open ICAP authored worksheet · Version ${e(resource.version)} · Adapted ${e(resource.adapted)} · Sources checked ${e(resource.reviewed)}${resource.status === "superseded" ? " · Earlier template version retained for this record" : ""}.</p><p>Planning resource. Completion does not approve documentation or establish graduation eligibility.</p></div></div>`;
+}
+
+// Use only the saved prompts and their approved answers. Custom pages never
+// inherit catalog examples, source claims or unrelated planning context.
+function customWorksheetBody(resource, answers, mode, date) {
+  const e = worksheetEscape;
+  const blank = mode !== "completed";
+  const prompts = resource.questions.map((question, index) => {
+    const answer = !blank && Object.hasOwn(answers, question.id) ? answers[question.id] : "";
+    const choices = question.topics.map(choice => (blank ? "□ " : "") + e(choice)).join(blank ? "　" : " · ");
+    return `<section class="worksheet-question">
+      <h2>${index + 1}. ${e(question.text)}</h2>
+      ${question.hint ? `<p class="worksheet-hint">${e(question.hint)}</p>` : ""}
+      ${choices ? `<p class="worksheet-hint">${blank ? "" : "Choices · "}${choices}</p>` : ""}
+      <div class="worksheet-answer">${answer ? `<p>${e(answer)}</p>` : ""}</div>
+    </section>`;
+  }).join("");
+  const hasStep = resource.questions.some(question => question.text.toLowerCase() === "our next move");
+  return `<div class="worksheet" data-question-count="${resource.questions.length}">
+    <p class="worksheet-date">Custom worksheet · Version ${e(resource.version)}${date ? " · " + e(date) : ""}</p>
+    ${resource.purpose ? `<p class="worksheet-purpose">${e(resource.purpose)}</p>` : ""}
+    ${blank ? '<p class="worksheet-instructions">Write, sketch or talk it through. You can pass.</p>' : ""}
+    ${prompts}
+    <div class="worksheet-sources">
+      ${blank && !hasStep ? '<p><strong>Our next move</strong> _________________________________________________________________</p>' : ""}
+      ${blank ? '<p>Who will help? __________________________　Check back ____________________</p>' : ""}
+      <p>Ask before sharing this page.</p>
+    </div>
+  </div>`;
 }
 
 // The staff guide, any prior responses and planning context stay off blank copies.

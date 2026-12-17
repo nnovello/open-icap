@@ -1,5 +1,6 @@
-import { listSchoolWorksheets, writeSchoolWorksheet } from "./school-worksheets.mjs";
-import { listTasks, taskDetail, saveTask, completeEducatorTask, taskToday, taskCurrentYear } from './tasks.mjs';
+import { customWorksheetResource } from "../public/school-worksheet-policy.mjs";
+import { listSchoolWorksheets, writeSchoolWorksheet, resolveWorksheetRevision, worksheetPermissionsForSchool } from "./school-worksheets.mjs";
+import { canStartScheduledWorksheet, listTasks, taskDetail, saveTask, completeEducatorTask, taskToday, taskCurrentYear } from './tasks.mjs';
 import {
   HttpError,
   fail,
@@ -309,7 +310,7 @@ async function accountSummary(db, m, tenant, env) {
     lifecycle: canManage ? await serviceLifecycle(db, tenant.id) : { state: (await serviceLifecycle(db, tenant.id)).state },
     districtLicense: await districtLicenseSummary(db, tenant, env),
     staff: await staffSummary(db, m, env),
-    settingsAudit: isAdmin(m) ? await all(q(db, `SELECT a.created_at,a.action,a.actor FROM audit_events a WHERE ${m.role === "district_admin" ? "a.tenant_id=?" : "a.tenant_id=? AND a.school_id=?"} AND (a.action LIKE 'Staff %' OR a.action LIKE 'AI mode%' OR a.action LIKE 'Assigned staff reminder%' OR a.action LIKE 'District logo%') ORDER BY a.created_at DESC,a.id DESC LIMIT 100`, ...(m.role === "district_admin" ? [m.tenant_id] : [m.tenant_id, m.school_id]))) : [],
+    settingsAudit: isAdmin(m) ? await all(q(db, `SELECT a.created_at,a.action,a.actor FROM audit_events a WHERE ${m.role === "district_admin" ? "a.tenant_id=?" : "a.tenant_id=? AND a.school_id=?"} AND (a.action LIKE 'Staff %' OR a.action LIKE 'AI mode%' OR a.action LIKE 'Assigned staff reminder%' OR a.action LIKE 'District logo%' OR a.action LIKE 'School worksheet permissions%') ORDER BY a.created_at DESC,a.id DESC LIMIT 100`, ...(m.role === "district_admin" ? [m.tenant_id] : [m.tenant_id, m.school_id]))) : [],
     logo: await q(db, "SELECT version FROM district_branding WHERE tenant_id=?", m.tenant_id).first(),
     reminders: { ...reminderView, configured: reminderDeliveryConfigured(env),
       ...(canManage ? { recipients, schools: await all(q(db, "SELECT id,name FROM schools WHERE tenant_id=? ORDER BY name", tenant.id)) } : {}) },
@@ -463,6 +464,39 @@ async function aiSearch(req, env, db, m, tenant) {
   // Queries and answers are intentionally absent from persistent logs/audits.
   return response({ answer, aliases: context.aliases, facts: context.facts, individual: context.individual, matches: context.matches, sources: context.sources, page: context.page,
     mode: policy.ai_mode, version: policy.version });
+}
+// Existing portfolio snapshots are checked for immutability by reconciliation.
+// New snapshots must match the library in the stored portfolio's school. A
+// released task can still be completed after its published template changes.
+async function authorizeWorksheetChanges(db, member, row, old, updated) {
+  const previous = new Map(old.learningActivities.map(activity => [activity.id, activity]));
+  let permissions;
+  for (const activity of updated.learningActivities) {
+    const before = previous.get(activity.id);
+    const assigning = (!before && activity.assignment) || (activity.status === "Planned" && before?.status !== "Planned");
+    if (assigning) {
+      requirePortfolioEdit(member, old);
+      permissions ??= await worksheetPermissionsForSchool(db, member, row.school_id);
+      if (!permissions.assign) fail(403, "Worksheet assignment is disabled for this account.");
+    }
+    if (before || !activity.template) continue;
+    requirePortfolioEdit(member, old);
+    const { resourceId, resourceVersion } = activity;
+    let source;
+    try {
+      source = await resolveWorksheetRevision(db, member, row.school_id, resourceId, resourceVersion);
+    } catch (error) {
+      if (error.status !== 409 || assigning ||
+          !await canStartScheduledWorksheet(db, member, row, resourceId, resourceVersion)) throw error;
+      source = await resolveWorksheetRevision(db, member, row.school_id, resourceId, resourceVersion,
+        { scheduled: true, allowHistorical: true });
+    }
+    const canonical = customWorksheetResource(source).custom;
+    if (JSON.stringify(activity.template) !== JSON.stringify(canonical)) {
+      fail(400, "Use the original worksheet questions from this library version.");
+    }
+    activity.template = canonical;
+  }
 }
 async function scopedStudent(db, m, id) {
   const scope = memberScope(m);
@@ -1270,6 +1304,7 @@ export async function route(
       if (learningChanged && !["Learning activity saved", "Learning evidence reviewed"].includes(data.action)) fail(400, "Use the worksheet workflow to update learning records.");
       try { reconcileLearningActivities(old.learningActivities, s.learningActivities, { action: data.action, actor: m.name, timestamp: new Date().toISOString() }); }
       catch (error) { fail(400, error.message); }
+      if (learningChanged) await authorizeWorksheetChanges(db, m, row, old, s);
       // Every referenced upload must belong to this authenticated district,
       // student and portfolio year. Known document IDs are never authorization.
       for (const documentId of new Set(s.learningActivities.flatMap((activity) => activity.documentIds))) {

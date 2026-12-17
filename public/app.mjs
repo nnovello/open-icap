@@ -1,5 +1,6 @@
 import { mountWorksheetCamera } from "./worksheet-camera.mjs";
-import { mountSchoolWorksheets } from "./school-worksheets.mjs";
+import { activityResource, customWorksheetResource } from "./school-worksheet-policy.mjs";
+import { mountSchoolWorksheets, demoWorksheetRevision } from "./school-worksheets.mjs";
 import { demoLearningPortfolios } from './demo-learning.mjs';
 import { tasksMarkup, taskFormMarkup } from './task-ui.mjs';
 import { validateTask, taskAcademicYear, taskOccurrence, taskStudentProgress, taskStudentDue, taskStudentMatches, taskDisplayStatus, taskDraftFromQuery } from './task-policy.mjs';
@@ -424,7 +425,7 @@ function render() {
   mountResourceLibrary(root);
   for (const library of root.querySelectorAll("[data-resource-library]")) {
     const schools = state.tasks.schools?.length ? state.tasks.schools : state.account.staff?.schools || [];
-    mountSchoolWorksheets(library, { schools, role: state.session.role, demo: state.demo, api, session: state.session });
+    mountSchoolWorksheets(library, { schools, role: state.session.role, demo: state.demo, api, session: state.session, onAction: studioAction, onPreviewChange: changeStudioPreview });
   }
   bindWorksheetProgress();
   bindPrivacyQueue();
@@ -500,8 +501,24 @@ function quickStart() {
   if (state.quickStartDismissed) return "";
   return `<section class="icap-start" aria-label="Welcome to ICAP"><button type="button" class="icon-button icap-start-close" data-action="dismiss-quick-start" aria-label="Close ICAP welcome notice" title="Close notice">${icon("close")}</button><div><p class="eyebrow">NEW TO ICAP? START HERE</p><h2>Help every student plan for life after high school.</h2><p>ICAP means <strong>Individual Career and Academic Plan</strong>. It is an ongoing planning process and a record of goals, courses, experiences and next steps. Your job is to make sure students receive help, staff record the work and missing documentation gets followed up.</p><p class="tiny">Planning begins no later than ninth grade. CDE guidance calls for annual review in grades 9–12. Plans can lead to college, training, apprenticeships, military service or work.</p></div><div class="icap-start-actions"><button type="button" class="btn primary" data-page="guide">Show me how ICAP works</button><button type="button" class="text-link icon-button" data-action="dismiss-quick-start" data-remember="true">Don't show me again</button></div></section>`;
 }
+function changeStudioPreview(schoolId, role) {
+  if (!state.demo) return;
+  state.studioPreview = { schoolId, role };
+  Object.assign(state.worksheetProgress, { assignmentKey: "", grade: "", school: "", status: "pending", page: 0 });
+  updateWorksheetProgress();
+}
+function progressRoster() {
+  const preview = state.demo && state.studioPreview;
+  if (!preview || preview.role === "district_admin") return state.students;
+  return worksheetRoster({ scope: "school" }, preview.schoolId, preview.role);
+}
 function progressMarkup() {
-  return worksheetProgressMarkup(state.students, state.worksheetProgress, { visible: displayPrivacy.visible, nameFor: (student) => displayPrivacy.student(student) });
+  const preview = state.demo && state.studioPreview;
+  return worksheetProgressMarkup(progressRoster(), state.worksheetProgress, {
+    visible: displayPrivacy.visible, nameFor: student => displayPrivacy.student(student),
+    canEdit: student => preview?.role !== "readonly" && (state.session.role !== "staff" || (state.session.canEdit && student.owner === state.session.ownerName)),
+    previewReadOnly: preview?.role === "readonly",
+  });
 }
 function bindWorksheetProgress() {
   const selected = root.querySelector('[data-worksheet-progress-filter="assignmentKey"]');
@@ -520,8 +537,8 @@ function updateWorksheetProgress(focus = "") {
   bindWorksheetProgress();
   if (focus) root.querySelector(`[data-worksheet-progress-filter="${focus}"]`)?.focus({ preventScroll: true });
 }
-function selectWorksheetProgress(resourceId, assignmentId = "") {
-  const groups = worksheetAssignmentGroups(state.students).filter((group) => group.resource.id === resourceId);
+function selectWorksheetProgress(resourceId, assignmentId = "", roster = progressRoster()) {
+  const groups = worksheetAssignmentGroups(roster).filter((group) => group.resource.id === resourceId);
   const group = groups.find((group) => group.assignmentId === assignmentId && assignmentId) || groups[0];
   if (!group) return false;
   Object.assign(state.worksheetProgress, { assignmentKey: group.key, grade: "", school: "", status: "pending", page: 0 });
@@ -1146,7 +1163,7 @@ function openEvidenceUpload(studentId = "", requirementId = "", initialFiles = [
   // joins the file picker's queue or follows a change in its destination.
   const student = state.students.find(item => item.id === studentId);
   const activity = student?.learningActivities?.find(item => item.id === activityId);
-  const template = activity && findResource(activity.resourceId, activity.resourceVersion);
+  const template = activity && activityResource(activity);
   if (!student || (activityId && !template) || !student.year || assignment || initialFiles.length) return;
   const year = student.year;
   const form = modal.querySelector("form");
@@ -1208,7 +1225,7 @@ function documentationRequirements(s) {
   const items = applicableRequirements(s);
   const row = (r) => `<section class="requirement-topic" data-documentation-topic="${e(r.id)}"><div class="requirement-card">${categoryBadge(r.domain)}<div class="detail"><p class="requirement-category">${e(domains[r.domain])}</p><h3>${e(requirementGuides[r.id].title)}</h3><p>${e(requirementGuides[r.id].meaning)}</p><p><strong>Record on file:</strong> ${privateText(s.reviews[r.id].reference || "No supporting record location has been recorded yet.")}</p>${evidenceExplanationNeeded(s.reviews[r.id]) ? '<p class="source-note">Existing review retained. Add an evidence explanation at the next review.</p>' : ""}<span class="source-tag">${e(authorityLabel(r))}</span></div><div class="actions">${badge(currentStatus(s.reviews[r.id]))}<button class="btn small" data-action="evidence-upload" data-id="${s.id}" data-req="${r.id}">Add evidence${displayPrivacy.visible ? ` (${(state.evidence[s.id] || []).filter((d) => d.requirement_id === r.id && d.academic_year === s.year).length})` : ""}</button><button class="btn" data-action="review" data-id="${s.id}" data-req="${r.id}">Review</button></div></div>${studentTopicWorksheets(s, { component: r.id, label: r.title })}</section>`;
   const groups = categoryOrder.map((category) => ({ category, items: items.filter((r) => r.domain === category) })).filter((group) => group.items.length);
-  const savedTopics = displayPrivacy.visible ? requirements.filter((requirement) => !items.includes(requirement) && (s.learningActivities || []).some((activity) => findResource(activity.resourceId, activity.resourceVersion)?.components.includes(requirement.id))) : [];
+  const savedTopics = displayPrivacy.visible ? requirements.filter((requirement) => !items.includes(requirement) && (s.learningActivities || []).some((activity) => activityResource(activity)?.components.includes(requirement.id))) : [];
   return `<h2>Documentation checklist</h2>${groups.map((group) => `${group.category ? `<h3 class="documentation-category-heading">${e(group.category)} · ${e(domains[group.category])}</h3>` : ""}<section class="panel">${group.items.map(row).join("")}</section>`).join("") || '<p class="muted tiny">No documentation checklist items in this category.</p>'}${savedTopics.map((requirement) => `<section class="panel panel-pad" data-additional-planning-topic="${e(requirement.id)}"><h3>${e(requirementGuides[requirement.id].title)}</h3><p class="source-note">Saved planning work. This topic is outside this portfolio’s current documentation checklist.</p>${studentTopicWorksheets(s, { component: requirement.id, label: requirement.title })}</section>`).join("")}`;
 }
 function openStudent(id, tab = "overview") {
@@ -1408,19 +1425,26 @@ async function openTaskDetail(id,page=0) {
     state.taskDetail={task:group.task,targets:group.targets.slice(page*50,(page+1)*50),page,pages:Math.max(1,Math.ceil(group.targets.length/50))};
   } else state.taskDetail=await api('/api/tasks/'+encodeURIComponent(id)+'?year='+encodeURIComponent(state.taskYear)+'&page='+page);
 }
-function openTaskForm(id=null,preset={}) {
+function openTaskForm(id=null,preset={},role=state.session.role) {
   if (!state.tasks.canCreate) throw Error('Only school and district administrators schedule tasks.');
   const old=id ? state.tasks.tasks.find(task=>task.id===id) : null;
   if (id && !old?.canManage) throw Error('Your district administrator manages this schedule.');
   const draft={kind:'student',grade:9,year:state.taskYear,schoolId:state.tasks.district ? '__choose__' : state.tasks.schools[0]?.id,available:TODAY,due:'',title:'',track:true,repeat:false,state:'active',assignee:'all',...preset,...old};
-  if (!state.tasks.district) draft.schoolId=state.tasks.schools[0]?.id;
-  openModal(old ? 'Edit schedule' : 'Add task',old ? 'Adjust the title, dates or tracking. The original group and completion rule stay attached.' : 'Choose a group, an activity and a deadline. ICAP includes the group automatically.',taskFormMarkup(state.tasks,draft,{today:TODAY,editing:Boolean(old)}),async raw=>{
+  const taskDirectory = state.demo && role === "school_admin" ? { ...state.tasks, district: false, schools: state.tasks.schools.filter(school => school.id === draft.schoolId) } : state.tasks;
+  if (!taskDirectory.district) draft.schoolId=taskDirectory.schools[0]?.id;
+  openModal(old ? 'Edit schedule' : 'Add task',old ? 'Adjust the title, dates or tracking. The original group and completion rule stay attached.' : 'Choose a group, an activity and a deadline. ICAP includes the group automatically.',taskFormMarkup(taskDirectory,draft,{today:TODAY,editing:Boolean(old)}),async raw=>{
     if (!displayPrivacy.visible) throw Error('Reveal details before saving this schedule.');
     const activity=(raw.activity || '').split(':');
     const value=validateTask({...draft,...raw,resourceId:old?.resourceId || (activity[0]==='worksheet' ? activity[1] : ''),resourceVersion:old?.resourceVersion || (activity[0]==='worksheet' ? activity[2] : ''),requirementId:old?.requirementId || (activity[0]==='requirement' ? activity[1] : ''),track:raw.track==='on',repeat:raw.repeat==='on'});
     if (state.demo) {
+      if (!old && value.resourceId.startsWith("custom-")) {
+        const revision = demoWorksheetRevision(value.schoolId, value.resourceId, value.resourceVersion);
+        if (!revision || revision.hidden || revision.scope === "personal" ||
+            (role !== "district_admin" && value.schoolId !== draft.schoolId) ||
+            (revision.scope !== "district" && !value.schoolId)) throw Error("Choose a shared worksheet for this school.");
+      }
       if (value.kind==='educator' && value.assignee!=='all' && !state.tasks.members.some(member=>member.id===value.assignee && (!value.schoolId || member.schoolId===value.schoolId))) throw Error('Choose a recipient in the selected schools.');
-      const saved={...value,id:old?.id || crypto.randomUUID(),version:(old?.version || 0)+1,authority:old?.authority || state.session.role,createdAt:old?.createdAt || new Date().toISOString().replace('T',' ').slice(0,19)};
+      const saved={...value,id:old?.id || crypto.randomUUID(),version:(old?.version || 0)+1,authority:old?.authority || role,createdAt:old?.createdAt || new Date().toISOString().replace('T',' ').slice(0,19)};
       if (old) state.demoTasks[state.demoTasks.findIndex(task=>task.id===old.id)]=saved; else state.demoTasks.unshift(saved);
       log('Task schedule '+(old ? 'updated' : 'created')+': '+saved.id);
     } else await api('/api/tasks'+(id ? '/'+encodeURIComponent(id) : ''),{...value,version:old?.version || 0},id ? 'PUT' : 'POST');
@@ -1438,15 +1462,83 @@ function openTaskForm(id=null,preset={}) {
 function clone(id) {
   return structuredClone(state.students.find((s) => s.id === id));
 }
-function assignWorksheet(resourceId) {
-  const resource = findResource(resourceId);
+// The demo role applies only to the studio. A signed-in session always uses
+// its server-scoped roster, never an owner or a role supplied by the editor.
+function worksheetRoster(record, schoolId, role) {
+  const districtWide = record.scope === "district" && role === "district_admin";
+  const school = (state.tasks.schools.length ? state.tasks.schools : state.account.staff?.schools || []).find(item => item.id === schoolId);
+  const roster = state.students.filter(student => districtWide || (school && student.school === school.name));
+  if (!["staff", "readonly"].includes(role)) return roster;
+  let owner = state.session.ownerName;
+  if (state.demo) {
+    const educator = state.account.staff.members.find(member => member.role === "staff" && member.schoolId === schoolId);
+    owner = roster.some(student => student.owner === educator?.ownerName) ? educator.ownerName : roster[0]?.owner;
+  }
+  return roster.filter(student => student.owner === owner);
+}
+
+function studioAction(action, record, schoolId, simulatedRole, permissions) {
+  if (!displayPrivacy.visible) {
+    showPrivacyGate(() => studioAction(action, record, schoolId, simulatedRole, permissions));
+    return;
+  }
+  const role = state.demo ? simulatedRole : state.session.role;
+  const resource = customWorksheetResource(record);
+  const roster = worksheetRoster(record, schoolId, role);
+  if (action === "progress") {
+    if (!selectWorksheetProgress(resource.id, "", roster)) return toast("Save or assign this worksheet to see its progress.");
+    updateWorksheetProgress();
+    scrollWorksheetProgress();
+    return;
+  }
+  if (record.hidden || !permissions.edit || role === "readonly") throw Error("This worksheet is available for review only.");
+  if (action === "use") return chooseWorksheetStudent(resource, roster, permissions);
+  if (!permissions.assign) throw Error("Worksheet assignments are disabled for your account.");
+  if (action === "assign") return assignWorksheet(resource, roster);
+  if (action === "schedule" && ["district_admin", "school_admin"].includes(role) && record.scope !== "personal") {
+    return openTaskForm(null, { schoolId, resourceId: resource.id, resourceVersion: resource.version,
+      template: resource.custom, title: resource.title }, role);
+  }
+  throw Error("This action is unavailable for your role.");
+}
+
+function chooseWorksheetStudent(resource, roster = state.students, permissions = null) {
+  if (!resource) throw Error("Choose an available worksheet.");
+  const students = roster.filter(student => state.session.role !== "staff" || (state.session.canEdit && student.owner === state.session.ownerName));
+  if (!students.length) throw Error("There are no editable student portfolios in your assigned workspace.");
+  openModal("Choose a student", e(resource.title),
+    options("Student portfolio", "worksheetStudent", [["", "Choose a student…"], ...students.map((student) => [student.id, `${student.name} · Grade ${student.grade} · ${student.school} · ${student.year}`])], ""),
+    async (data) => {
+      if (!displayPrivacy.visible) throw Error("Reveal student information before choosing a portfolio.");
+      const student = students.find((item) => item.id === data.worksheetStudent);
+      if (!student) throw Error("Choose an editable student portfolio.");
+      state.page = "students";
+      render();
+      openStudent(student.id, worksheetTopicTab(resource));
+      await editWorksheet(student.id, resource.id, "", resource.version, resource, permissions);
+      return false;
+    }, "Open worksheet", { localOnly: true });
+}
+
+async function scheduledWorksheet(task, target) {
+  const schoolId = target.schoolId || state.tasks.schools.find(school => school.name === target.school)?.id;
+  if (!schoolId) throw Error("Refresh the school roster before opening this worksheet.");
+  const record = state.demo ? demoWorksheetRevision(schoolId, task.resourceId, task.resourceVersion)
+    : (await api("/api/school-worksheets?schoolId=" + encodeURIComponent(schoolId))).versions.find(
+      item => "custom-" + item.id === task.resourceId && String(item.version) === task.resourceVersion);
+  if (!record || record.scope === "personal") throw Error("This scheduled worksheet is unavailable in your school.");
+  return customWorksheetResource(record);
+}
+
+function assignWorksheet(resource, roster = state.students) {
   if (!resource) throw Error("Choose an available worksheet.");
   if (state.session.role === "staff" && !state.session.canEdit) throw Error("Your account cannot assign worksheets.");
   let phase = "select", targets = [], stopped = false, assignment = null;
   const assignments = new Map();
-  const schools = [...new Set(state.students.map((student) => student.school))].sort();
-  const years = [...new Set(state.students.map((student) => student.year))].sort().reverse();
-  openModal("Assign worksheet to students", `${resource.title} · Each selected student gets an independent planned worksheet record beside its topic.`,
+  if (!roster.length) throw Error("There are no editable students in this group.");
+  const schools = [...new Set(roster.map((student) => student.school))].sort();
+  const years = [...new Set(roster.map((student) => student.year))].sort().reverse();
+  openModal("Assign worksheet to students", `${e(resource.title)} · Each selected student gets an independent planned worksheet record beside its topic.`,
     `<fieldset data-assignment-selection><legend>Choose a group, then uncheck any exceptions</legend><div class="worksheet-assignment-filters">${options("Grade", "assignmentGrade", [["", "Choose a grade…"], ["all", "All suitable grades"], ...resource.grades.map((grade) => [String(grade), "Grade " + grade])], "")}${options("School", "assignmentSchool", [["", "All schools in your access"], ...schools], "")}${options("Portfolio year", "assignmentYear", years, years.includes(YEAR) ? YEAR : years[0])}<div class="worksheet-assignment-date">${field("Worksheet date", "assignmentDate", TODAY, "date")}</div></div><div class="actions"><button type="button" class="btn small" data-assignment-select-all>Select all eligible students</button><button type="button" class="btn small" data-assignment-clear>Clear selection</button></div><p class="tiny" data-assignment-count role="status"></p><label>Find a student in this group<input type="search" data-assignment-search maxlength="120" placeholder="Student name or school"></label><p class="tiny muted">Checked students stay selected while you filter the list.</p><div class="worksheet-assignment-roster" data-assignment-roster></div></fieldset><section data-assignment-review hidden></section><p class="tiny" data-assignment-progress role="status" aria-live="polite"></p><p class="source-note">This assigns a planning activity. It does not mark documentation or learning elements reviewed. Successful assignments stay saved if another record needs a retry. Confirmed assignments continue when details hide automatically; use Stop remaining to pause.</p>`,
     async () => {
       if (phase === "done") { setTimeout(scrollWorksheetProgress, 0); return; }
@@ -1514,11 +1606,11 @@ function assignWorksheet(resourceId) {
       review.innerHTML = `<h3>${failures.length ? "Some portfolios need a retry" : "Worksheets assigned"}</h3><p>Open each student’s relevant topic to complete, edit, upload or print their worksheet.</p>${failures.length ? `<ul>${failures.map((student) => `<li>${e(student.name)}: ${e(assignments.get(student.id).error)}</li>`).join("")}</ul>` : ""}`;
       form.querySelector('[type="submit"]').textContent = failures.length ? `Retry ${failures.length} remaining` : "View assignment progress";
       return false;
-    }, "Review assignment");
+    }, "Review assignment", { localOnly: true });
   const form = modal.querySelector('form');
   const selection = form.querySelector('[data-assignment-selection]'), review = form.querySelector('[data-assignment-review]'), progress = form.querySelector('[data-assignment-progress]');
   const date = () => form.querySelector('[name="assignmentDate"]').value;
-  const getCandidates = () => worksheetAssignmentCandidates(state.students, resource, { grade: form.querySelector('[name="assignmentGrade"]').value, school: form.querySelector('[name="assignmentSchool"]').value, year: form.querySelector('[name="assignmentYear"]').value }, state.session);
+  const getCandidates = () => worksheetAssignmentCandidates(roster, resource, { grade: form.querySelector('[name="assignmentGrade"]').value, school: form.querySelector('[name="assignmentSchool"]').value, year: form.querySelector('[name="assignmentYear"]').value }, state.session);
   const count = () => {
     const eligible = form.querySelectorAll('[data-assignment-student]:not([disabled])').length;
     const selected = form.querySelectorAll('[data-assignment-student]:checked').length;
@@ -1545,19 +1637,20 @@ function assignWorksheet(resourceId) {
   form.querySelector('[data-assignment-clear]').onclick = () => { form.querySelectorAll('[data-assignment-student]').forEach((input) => input.checked = false); count(); };
   choose();
 }
-async function editWorksheet(studentId, resourceId, activityId, resourceVersion = "") {
+async function editWorksheet(studentId, resourceId, activityId, resourceVersion = "", selectedResource = null, permissions = null) {
   if (!displayPrivacy.visible) throw Error("Reveal student information to edit a worksheet.");
+  if (state.session.role === "staff" && !permissions) permissions = (await api("/api/school-worksheets")).permissions;
   await loadEvidence(studentId);
   if (!displayPrivacy.visible) throw Error("Reveal student information to edit a worksheet.");
   const s = clone(studentId);
   s.learningActivities ||= [];
   const activity = activityId ? s.learningActivities.find((item) => item.id === activityId) : null;
-  const resource = findResource(activity?.resourceId || resourceId, activity?.resourceVersion || resourceVersion);
+  const resource = activity ? activityResource(activity) : selectedResource || findResource(resourceId, resourceVersion);
   if (!resource || (activityId && !activity)) throw Error("Choose an available worksheet in this portfolio.");
   const record = activity || newLearningActivity(resource, { id: crypto.randomUUID(), date: TODAY, owner: s.owner });
   if (!activity) s.learningActivities.push(record);
   const documents = (state.evidence[studentId] || []).filter((document) => document.academic_year === s.year);
-  openModal(resource.title, "Open ICAP worksheet · Write short responses, or save a record for completed handwritten pages. Official sources are linked below.",
+  openModal(e(resource.title), resource.custom ? "Custom worksheet · Save responses or attach handwritten pages to this portfolio. The questions stay with the record." : "Open ICAP worksheet · Write short responses, or save a record for completed handwritten pages. Official sources are linked below.",
     worksheetEditor(record, resource, documents, state.account.ai, s.nextStep), async (data) => {
       if (!displayPrivacy.visible) throw Error("Reveal student information before saving.");
       const current = state.students.find((item) => item.id === studentId);
@@ -1570,14 +1663,17 @@ async function editWorksheet(studentId, resourceId, activityId, resourceVersion 
       reconcileLearningActivities(current.learningActivities || [], updated.learningActivities, { action: "Learning activity saved", actor: state.session.name, timestamp: new Date().toISOString() });
       applyWorksheetStep(updated, data);
       await saveStudent(updated, "Learning activity saved");
-    }, "Save worksheet");
+    }, "Save worksheet", { localOnly: Boolean(resource.custom) });
+  if (permissions && !permissions.assign && record.status !== "Planned") {
+    [...modal.querySelectorAll('[name="worksheetStatus"] option')].find(option => option.textContent === "Planned")?.remove();
+  }
   mountWorksheetStarters(modal.querySelector("form"), record, resource);
 }
 function reviewLearning(studentId, activityId) {
   const s = clone(studentId), activity = (s.learningActivities || []).find((item) => item.id === activityId);
   if (!activity) throw Error("Choose a saved worksheet.");
-  const resource = findResource(activity.resourceId, activity.resourceVersion);
-  openModal("Review learning evidence", resource.title,
+  const resource = activityResource(activity);
+  openModal("Review learning evidence", e(resource.title),
     learningReviewFields(activity, resource), async (data) => {
       if (!displayPrivacy.visible) throw Error("Reveal student information before saving.");
       for (const element of resource.elements) Object.assign(activity.reviews[element], { status: data["learningDecision:" + element], reason: data["learningReason:" + element] });
@@ -1697,7 +1793,9 @@ async function prepareExport(id, historical = null, initialDocument = "student:p
   }
   const s = historical || state.students.find((s) => s.id === id);
   let prepared = null;
-  const documentResources = [selectedActivity ? findResource(selectedActivity.resourceId, selectedActivity.resourceVersion) : findResource("annual-reflection")];
+  const selectedResource = selectedActivity ? activityResource(selectedActivity) : findResource("annual-reflection");
+  if (!selectedResource) throw Error("This worksheet version is unavailable.");
+  const documentResources = [selectedResource];
   const settings = (d) => {
     const [audience, documentType] = d.document.split(":");
     const { document, ...details } = d;
@@ -1709,12 +1807,12 @@ async function prepareExport(id, historical = null, initialDocument = "student:p
     options("Document and intended audience", "document", [
       ["student:plan", "Student plan — for review with students"],
       ["student:annual", "Annual review — for review with students"],
-      ...(selectedActivity ? [[findResource(selectedActivity.resourceId, selectedActivity.resourceVersion).audience + ":resource", "Selected worksheet — " + (findResource(selectedActivity.resourceId, selectedActivity.resourceVersion).audience === "staff" ? "school staff only" : "for review with students")]] : []),
+      ...(selectedActivity ? [[selectedResource.audience + ":resource", "Selected worksheet — " + (selectedResource.audience === "staff" ? "school staff only" : "for review with students")]] : []),
       ["student:packet", "Meeting packet — for review with students"],
       ["transfer:plan", "Transfer index — receiving school staff only"],
       ["record:plan", "Full record JSON — school staff review only"],
     ], initialDocument) +
-    options("Version", "mode", [["completed", "Recorded information"], ["blank", "Blank worksheet with space for handwriting"]], selectedActivity && findResource(selectedActivity.resourceId, selectedActivity.resourceVersion).audience === "student" && !selectedActivity.shareResponses ? "blank" : "completed") +
+    options("Version", "mode", [["completed", "Recorded information"], ["blank", "Blank worksheet with space for handwriting"]], selectedActivity && selectedResource.audience === "student" && !selectedActivity.shareResponses ? "blank" : "completed") +
     options("Selected worksheet", "resourceId", documentResources.map((item) => [item.id, item.title + (item.audience === "staff" ? " · Staff only" : "")]), selectedActivity?.resourceId || "annual-reflection") +
     '<p class="tiny muted" data-packet-note hidden>Includes the student plan, annual review and selected ICAP worksheet. Recorded information uses the current selected portfolio version; blank worksheets leave responses empty.</p>' +
     field("Recipient / verified rights-holder", "recipient", "", "text") +
@@ -1844,7 +1942,10 @@ async function handle(action, el) {
     case "task-work": {
       const task=state.tasks.tasks.find(task=>task.id===id), target=state.taskDetail?.targets.find(target=>target.id===el.dataset.target);
       if (!task || !target?.canAct) throw Error('Refresh the task before opening this work.');
-      if (task.resourceId) await editWorksheet(target.id,task.resourceId,target.activityId,task.resourceVersion);
+      if (task.resourceId) {
+        const resource = !target.activityId && task.resourceId.startsWith("custom-") ? await scheduledWorksheet(task, target) : null;
+        await editWorksheet(target.id,task.resourceId,target.activityId,task.resourceVersion,resource);
+      }
       else { await loadEvidence(target.id); review(target.id,task.requirementId); }
       break;
     }
@@ -1899,9 +2000,10 @@ async function handle(action, el) {
       break;
     case "open-assigned-worksheet":
     case "open-assigned-record": {
-      const student = state.students.find((student) => student.id === id);
+      if (state.demo && state.studioPreview?.role === "readonly") throw Error("Switch studio roles to open an editable record.");
+      const student = progressRoster().find((student) => student.id === id);
       const activity = student?.learningActivities?.find((activity) => activity.id === el.dataset.value);
-      const resource = activity && findResource(activity.resourceId, activity.resourceVersion);
+      const resource = activity && activityResource(activity);
       if (!resource) throw Error("This worksheet is no longer in your loaded access. Refresh progress.");
       await loadEvidence(student.id);
       openStudent(student.id, worksheetTopicTab(resource));
@@ -1913,27 +2015,14 @@ async function handle(action, el) {
       break;
     }
     case "assign-worksheet":
-      assignWorksheet(el.dataset.resource);
+      if (state.session.role === "staff" && !(await api("/api/school-worksheets")).permissions.assign) {
+        throw Error("Worksheet assignments are disabled for your account.");
+      }
+      if (displayPrivacy.visible) assignWorksheet(findResource(el.dataset.resource));
       break;
-    case "choose-worksheet-student": {
-      const resource = findResource(el.dataset.resource);
-      if (!resource) throw Error("Choose an available worksheet.");
-      const students = state.students.filter((student) => state.session.role !== "staff" || (state.session.canEdit && student.owner === state.session.ownerName));
-      if (!students.length) throw Error("There are no editable student portfolios in your assigned workspace.");
-      openModal("Choose a student", resource.title,
-        options("Student portfolio", "worksheetStudent", [["", "Choose a student…"], ...students.map((student) => [student.id, `${student.name} · Grade ${student.grade} · ${student.school} · ${student.year}`])], ""),
-        async (data) => {
-          if (!displayPrivacy.visible) throw Error("Reveal student information before choosing a portfolio.");
-          const student = students.find((item) => item.id === data.worksheetStudent);
-          if (!student) throw Error("Choose an editable student portfolio.");
-          state.page = "students";
-          render();
-          openStudent(student.id, worksheetTopicTab(resource));
-          await editWorksheet(student.id, resource.id, "");
-          return false;
-        }, "Open worksheet");
+    case "choose-worksheet-student":
+      chooseWorksheetStudent(findResource(el.dataset.resource));
       break;
-    }
     case "start-worksheet":
     case "edit-worksheet":
       await editWorksheet(id, el.dataset.resource || "", el.dataset.value || "");
@@ -1947,7 +2036,7 @@ async function handle(action, el) {
     case "print-worksheet": {
       const s = state.students.find((student) => student.id === id);
       const activity = s.learningActivities.find((item) => item.id === el.dataset.value);
-      await prepareExport(id, null, findResource(activity.resourceId, activity.resourceVersion).audience + ":resource", activity);
+      await prepareExport(id, null, activityResource(activity).audience + ":resource", activity);
       break;
     }
     case "print-resource":

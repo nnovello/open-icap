@@ -85,6 +85,13 @@
       "when": 1797526800000,
       "tag": "0011_school_worksheets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797526800001,
+      "tag": "0012_worksheet_permissions",
+      "breakpoints": true
     }
   ]
 }

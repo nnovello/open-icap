@@ -20,6 +20,7 @@ import {
 import { D1Adapter } from "./d1-adapter.mjs";
 import { defaultReminders } from "../public/reminder-policy.mjs";
 import { findResource } from "../public/resource-catalog.mjs";
+import { customWorksheetResource } from "../public/school-worksheet-policy.mjs";
 import { newLearningActivity } from "../public/learning-policy.mjs";
 const origin = "https://icap.test";
 async function setup(role = "district_admin") {
@@ -1408,4 +1409,94 @@ test("school worksheet API requires a valid session, same origin and school memb
     assert.match(result.headers.get("cache-control"), /no-store/);
     assert.equal((await result.json()).versions[0].id, saved.id);
   } finally { sql.close(); }
+});
+
+const localWorksheet = { action: "save", schoolId: "a1", scope: "school", title: "Explore a trade",
+  questions: [{ q: "Which trade would you try?", hint: "Pick one.", opts: ["Plumbing", "Electrical"] }] };
+async function writeLibrary(call, data) {
+  const result = await call("/api/school-worksheets", { method: "POST", body: data });
+  assert.equal(result.status, 200, await result.clone().text());
+  return result.json();
+}
+function putLearning(call, student, activities, version = 1) {
+  return call("/api/students/" + student.id, { method: "PUT", body: {
+    student: { ...student, learningActivities: activities }, version, action: "Learning activity saved" } });
+}
+const customActivity = (template, id = "custom-work") => newLearningActivity(customWorksheetResource(template),
+  { id, date: "2026-12-17", owner: "Advisor" });
+
+test("portfolio checks the original worksheet, school and district, then keeps the approved record through later edits", async () => {
+  const { sql, call } = await setup();
+  const [student, other] = fixtures();
+  insert(sql, "a", "a1", student);
+  insert(sql, "a", "a2", other);
+  insert(sql, "b", "b1", { ...student, school: "Other District High" });
+  const { versions: [record] } = await writeLibrary(call, localWorksheet);
+  const activity = customActivity(record);
+  const altered = structuredClone(activity);
+  altered.template.questions[0].q = "A forged question";
+  assert.equal((await putLearning(call, student, [altered])).status, 400);
+  assert.equal((await putLearning(call, other, [activity])).status, 404);
+  const forged = { ...activity, template: { ...activity.template, scope: "district" } };
+  assert.equal((await putLearning(call, student, [forged])).status, 400);
+  const first = await putLearning(call, student, [activity]);
+  assert.equal(first.status, 200, await first.clone().text());
+  let saved = (await first.json()).student;
+  await writeLibrary(call, { ...localWorksheet, title: "Revised trade choices", id: record.id, version: 1 });
+  await writeLibrary(call, { ...localWorksheet, action: "hide", id: record.id, version: 2 });
+  assert.equal((await putLearning(call, saved, [altered], 2)).status, 400);
+  assert.equal((await putLearning(call, saved, [activity, customActivity(record, "second")], 2)).status, 409);
+  const form = evidenceFormFor(saved, { requirement: "" });
+  form.append("activity_id", activity.id);
+  const upload = await call("/api/students/" + student.id + "/evidence", { method: "POST", body: form });
+  assert.equal(upload.status, 201, await upload.clone().text());
+  saved = (await upload.json()).student;
+  const copy = saved.learningActivities[0];
+  assert.equal(copy.template.title, record.title);
+  assert.equal(copy.documentIds.length, 1);
+  copy.responses["step-1"] = "I would try plumbing";
+  copy.shareResponses = true;
+  copy.status = "Recorded";
+  const revised = await putLearning(call, saved, [copy], saved.version);
+  assert.equal(revised.status, 200, await revised.clone().text());
+  const print = await call("/api/exports/" + student.id, { method: "POST", body: {
+    audience: "student", documentType: "resource", mode: "completed", resourceId: copy.resourceId,
+    resourceVersion: "1", activityId: copy.id, recipient: "Verified student", purpose: "Planning meeting",
+    basis: "parent_eligible", verified: true } });
+  assert.equal(print.status, 200, await print.clone().text());
+  const { html } = await print.json();
+  assert.match(html, /Which trade would you try/);
+  assert.match(html, /I would try plumbing/);
+  assert.doesNotMatch(html, /Revised trade choices/);
+  assert.equal(JSON.parse(sql.prepare("SELECT payload FROM students WHERE tenant_id='b'").get().payload).learningActivities, undefined);
+});
+
+test("educator permissions apply to assignments, individual activities, revocation and read-only membership", async () => {
+  const { sql, call } = await setup("school_admin");
+  const student = fixtures()[0];
+  insert(sql, "a", "a1", student);
+  await writeLibrary(call, { action: "permissions", version: 0,
+    settings: { educatorsCanCustomize: true, educatorsCanAssign: false } });
+  sql.prepare("INSERT INTO staff_access(membership_id,tenant_id,school_id,owner_name,email,can_edit,can_reassign) VALUES('admin','a','a1',?,'teacher@school.example',1,0)").run(student.owner);
+  const { versions: [personal] } = await writeLibrary(call, { ...localWorksheet, scope: "personal" });
+  const activity = customActivity(personal);
+  const builtIn = newLearningActivity(findResource("career-conversation"), { id: "builtin", date: "2026-12-17", owner: student.owner });
+  for (const record of [activity, builtIn]) {
+    assert.equal((await putLearning(call, student, [{ ...record, status: "Planned" }])).status, 403);
+    assert.equal((await putLearning(call, student, [{ ...record, assignment: {
+      id: "batch", assignedAt: new Date().toISOString(), assignedBy: "Forged" } }])).status, 403);
+  }
+  const first = await putLearning(call, student, [activity]);
+  assert.equal(first.status, 200, await first.clone().text());
+  const saved = (await first.json()).student;
+  assert.equal((await putLearning(call, saved, [{ ...activity, status: "Planned" }], 2)).status, 403);
+  sql.exec("UPDATE school_worksheet_settings SET educators_can_customize=0,educators_can_assign=1,version=2");
+  assert.equal((await putLearning(call, saved, [activity, customActivity(personal, "new-copy")], 2)).status, 404);
+  activity.responses["step-1"] = "Still available in this portfolio";
+  const edit = await putLearning(call, saved, [activity, { ...builtIn, status: "Planned" }], 2);
+  assert.equal(edit.status, 200, await edit.clone().text());
+  sql.exec("UPDATE staff_access SET can_edit=0");
+  const before = (await edit.json()).student;
+  before.learningActivities[0].responses["step-1"] = "Must not save";
+  assert.equal((await putLearning(call, before, before.learningActivities, 3)).status, 403);
 });

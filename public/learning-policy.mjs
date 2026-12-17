@@ -1,4 +1,4 @@
-import { findResource } from "./resource-catalog.mjs";
+import { activityResource } from "./school-worksheet-policy.mjs";
 
 export const LEARNING_STATUSES = ["Planned", "In progress", "Recorded"];
 export const LEARNING_REVIEW_STATUSES = ["Needs review", "Supports this element", "Needs more detail"];
@@ -11,8 +11,10 @@ const learningDate = (value, required = false) => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(new Date(value + "T12:00:00Z").getTime()) || new Date(value + "T12:00:00Z").toISOString().slice(0, 10) !== value) throw Error("Enter a valid worksheet date.");
   return value;
 };
+// A portfolio retains the exact prompts answered, even if the original is later changed or hidden.
+const worksheetSnapshot = resource => resource.custom ? { template: structuredClone(resource.custom) } : {};
 export function newLearningActivity(resource, { id, date, owner }) {
-  return { id, resourceId: resource.id, resourceVersion: resource.version, date, status: "In progress", context: "Planning conversation", responses: Object.fromEntries(resource.questions.map((question) => [question.id, ""])), shareResponses: false, reference: "", custodian: owner, evidenceDate: "", documentIds: [], revision: 1, reviews: Object.fromEntries(resource.elements.map((element) => [element, { status: "Needs review", reason: "", reviewer: "", reviewedAt: "", reviewedRevision: 0 }])) };
+  return { id, resourceId: resource.id, resourceVersion: resource.version, ...worksheetSnapshot(resource), date, status: "In progress", context: "Planning conversation", responses: Object.fromEntries(resource.questions.map((question) => [question.id, ""])), shareResponses: false, reference: "", custodian: owner, evidenceDate: "", documentIds: [], revision: 1, reviews: Object.fromEntries(resource.elements.map((element) => [element, { status: "Needs review", reason: "", reviewer: "", reviewedAt: "", reviewedRevision: 0 }])) };
 }
 export function worksheetAssignmentCandidates(students, resource, { grade = "", school = "", year = "" }, session) {
   if (!grade) return [];
@@ -56,7 +58,7 @@ export function validateLearningActivities(raw = []) {
     const id = learningText(item.id, "identifier", 80, true);
     if (!/^[A-Za-z0-9_-]+$/.test(id) || ids.has(id)) throw Error("Worksheet identifiers must be unique.");
     ids.add(id);
-    const resource = findResource(item.resourceId, item.resourceVersion);
+    const resource = activityResource(item);
     if (!resource || typeof item.resourceVersion !== "string" || !item.resourceVersion) throw Error("Choose an available, versioned worksheet.");
     if (!LEARNING_STATUSES.includes(item.status) || !["Planning conversation", "Reflection after an activity"].includes(item.context) || typeof item.shareResponses !== "boolean") throw Error("Invalid worksheet status or sharing choice.");
     if (!item.responses || typeof item.responses !== "object" || Array.isArray(item.responses) || Object.keys(item.responses).some((key) => !resource.questions.some((question) => question.id === key))) throw Error("Worksheet responses must match this template version.");
@@ -78,7 +80,7 @@ export function validateLearningActivities(raw = []) {
       if (!/^[A-Za-z0-9_-]+$/.test(assignmentId) || !Number.isFinite(Date.parse(assignedAt)) || new Date(assignedAt).toISOString() !== assignedAt) throw Error("Invalid worksheet assignment identifier or time.");
       assignment = { id: assignmentId, assignedAt, assignedBy: learningText(item.assignment.assignedBy, "assignment owner", 150, true) };
     }
-    return { id, resourceId: resource.id, resourceVersion: resource.version, date: learningDate(item.date, true), status: item.status, context: item.context, responses, shareResponses: item.shareResponses, reference: learningText(item.reference || "", "evidence location", 300), custodian: learningText(item.custodian || "", "custodian", 150), evidenceDate: learningDate(item.evidenceDate || ""), documentIds: [...item.documentIds], revision: item.revision, reviews, assignment };
+    return { id, resourceId: resource.id, resourceVersion: resource.version, ...worksheetSnapshot(resource), date: learningDate(item.date, true), status: item.status, context: item.context, responses, shareResponses: item.shareResponses, reference: learningText(item.reference || "", "evidence location", 300), custodian: learningText(item.custodian || "", "custodian", 150), evidenceDate: learningDate(item.evidenceDate || ""), documentIds: [...item.documentIds], revision: item.revision, reviews, assignment };
   });
   if (new TextEncoder().encode(JSON.stringify(result)).length > 60000) throw Error("Worksheet notes exceed this portfolio’s limit. Keep longer work in approved evidence files and record a brief reference.");
   return result;
@@ -92,7 +94,7 @@ export function reconcileLearningActivities(previous = [], updated = [], { actio
   if (previous.some((activity) => !updated.some((next) => next.id === activity.id))) throw Error("Preserve existing worksheet records and their history.");
   for (const activity of updated) {
     const old = previous.find((item) => item.id === activity.id);
-    if (old && (activity.resourceId !== old.resourceId || activity.resourceVersion !== old.resourceVersion)) throw Error("Keep a saved worksheet’s original template version; start another worksheet for a different template.");
+    if (old && (activity.resourceId !== old.resourceId || activity.resourceVersion !== old.resourceVersion || JSON.stringify(activity.template) !== JSON.stringify(old.template))) throw Error("Keep a saved worksheet’s original template version; start another worksheet for a different template.");
     if (old && JSON.stringify(old.assignment || null) !== JSON.stringify(activity.assignment || null)) throw Error("Keep the worksheet’s original assignment identity. Existing records cannot be moved into a different bulk assignment.");
     if (!old && activity.assignment) activity.assignment = { id: activity.assignment.id, assignedAt: timestamp, assignedBy: actor };
     const changed = !old || learningContent(old) !== learningContent(activity);
@@ -112,7 +114,7 @@ export function reconcileLearningActivities(previous = [], updated = [], { actio
         } else Object.assign(review, { reviewer: before.reviewer, reviewedAt: before.reviewedAt, reviewedRevision: before.reviewedRevision });
       }
     }
-    if (activity.shareResponses && findResource(activity.resourceId, activity.resourceVersion).audience !== "student") throw Error("Staff-only worksheets cannot be approved as student handouts.");
+    if (activity.shareResponses && activityResource(activity).audience !== "student") throw Error("Staff-only worksheets cannot be approved as student handouts.");
   }
   return updated;
 }

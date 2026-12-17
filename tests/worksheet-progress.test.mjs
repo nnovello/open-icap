@@ -116,3 +116,15 @@ test("refreshing an explicitly selected assignment keeps its cohort when a newer
   assert.equal(view.group.assignmentId,"bulk-one");assert.equal(view.cohort.length,2);assert.equal(view.matching,2);
   assert.ok(!view.rows.some(row=>row.student.id===newer.id));
 });
+
+test("progress omits edit controls for view-only staff and keeps demo previews inside their role", () => {
+  const roster = students();
+  const options = { visible: true, nameFor: student => student.name, canEdit: () => false };
+  const restricted = worksheetProgress(roster, {}, options);
+  assert.doesNotMatch(restricted, /open-assigned-worksheet/);
+  assert.match(restricted, /open-assigned-record/);
+  const preview = worksheetProgress(roster.slice(0, 1), {}, { ...options, previewReadOnly: true });
+  assert.doesNotMatch(preview, /open-assigned-/);
+  assert.match(preview, /Read-only preview/);
+  assert.ok(!preview.includes(roster[1].name));
+});

@@ -1,5 +1,6 @@
 import { requirements, currentStatus } from './model.mjs';
 import { findResource, resourceCatalog } from './resource-catalog.mjs';
+import { isCustomWorksheetRef } from './school-worksheet-policy.mjs';
 
 export function taskAcademicYear(value) {
   if (typeof value !== 'string' || !/^20\d\d[–-]\d\d$/.test(value) || Number(value.slice(-2)) !== (Number(value.slice(0,4)) + 1) % 100) throw Error('Choose a valid portfolio year, such as 2026–27.');
@@ -22,10 +23,14 @@ export function validateTask(raw) {
   if (typeof raw.repeat !== 'boolean' || typeof raw.track !== 'boolean') throw Error('Choose tracking and annual repeat settings.');
   if (!['active','archived'].includes(raw.state)) throw Error('Choose an active or archived task.');
   const schoolId = raw.schoolId || '';
-  if (typeof schoolId !== 'string' || schoolId.length > 80 || (schoolId && !/^[A-Za-z0-9_-]+$/.test(schoolId))) throw Error('Choose a school.');
+  if (typeof schoolId !== 'string' || schoolId === '__choose__' || schoolId.length > 80 || (schoolId && !/^[A-Za-z0-9_-]+$/.test(schoolId))) throw Error('Choose a school.');
   let resourceId = '', resourceVersion = '', requirementId = '', assignee = '';
   if (raw.kind === 'student') {
-    if (raw.resourceId) {
+    if (typeof raw.resourceId === 'string' && raw.resourceId.startsWith('custom-')) {
+      // Content and access are resolved from the authenticated library on save.
+      if (!isCustomWorksheetRef(raw.resourceId,raw.resourceVersion)) throw Error('Choose a valid custom worksheet version.');
+      resourceId = raw.resourceId; resourceVersion = raw.resourceVersion;
+    } else if (raw.resourceId) {
       const resource = findResource(raw.resourceId, raw.resourceVersion);
       if (!resource || resource.audience === 'staff' || (grade ? !resource.grades.includes(grade) : ![9,10,11,12].every(g => resource.grades.includes(g)))) throw Error('Choose a student worksheet suitable for the selected grade.');
       resourceId = resource.id; resourceVersion = resource.version;

@@ -1,3 +1,4 @@
+import { activityResource, isCustomWorksheetRef } from "./school-worksheet-policy.mjs";
 import { resourceCatalog, findResource } from "./resource-catalog.mjs";
 import { renderWorksheetBody } from "./worksheet-document.mjs";
 
@@ -594,9 +595,14 @@ export function exportResource(resourceId, resourceVersion = "") {
 export function validateDocumentOptions({ audience = "student", documentType = "plan", mode = "completed", resourceId = "annual-reflection", resourceVersion = "", activityId = "" } = {}) {
   if (!["student", "staff", "transfer", "record"].includes(audience) || !["plan", "annual", "resource", "packet"].includes(documentType) || !["blank", "completed"].includes(mode)) throw Error("Choose a supported document and version.");
   if (["transfer", "record"].includes(audience) && (documentType !== "plan" || mode !== "completed")) throw Error("Transfer and full-record exports use their own document format.");
-  if (audience === "student" && ["resource", "packet"].includes(documentType) && findResource(resourceId, resourceVersion)?.audience !== "student") throw Error("Choose a resource intended for review with students.");
-  if (audience === "staff" && (documentType !== "resource" || findResource(resourceId, resourceVersion)?.audience !== "staff")) throw Error("Choose a staff worksheet for a staff document.");
   if (typeof resourceVersion !== "string" || typeof activityId !== "string" || activityId.length > 80) throw Error("Choose a valid worksheet version and record.");
+  if (audience === "student" && ["resource", "packet"].includes(documentType)) {
+    // The Worker validates options before loading the authorized portfolio.
+    // A custom reference still needs its matching saved record in exportStudent.
+    const custom = isCustomWorksheetRef(resourceId, resourceVersion) && /^[A-Za-z0-9_-]+$/.test(activityId);
+    if (!custom && findResource(resourceId, resourceVersion)?.audience !== "student") throw Error("Choose a resource intended for review with students.");
+  }
+  if (audience === "staff" && (documentType !== "resource" || findResource(resourceId, resourceVersion)?.audience !== "staff")) throw Error("Choose a staff worksheet for a staff document.");
   return { audience, documentType, mode, resourceId, resourceVersion, activityId };
 }
 
@@ -611,9 +617,9 @@ export function exportStudent(s, options = {}) {
   const plan = response("Where I want to go", common.goal, "Discuss your next goal with your advisor.") + response("My next benchmark", common.benchmark, "Set a benchmark with your advisor.") + response("My perspective", common.studentVoice, "Ready to add during your next conversation.") + response("My next step", common.nextStep, "Schedule a planning conversation.");
   const annual = response("Review date", common.annualDate, "Not recorded") + response("Participants, progress, goal changes and course decisions", common.annualChanges, "Ready to discuss during the annual review.") + response("Agreed next step", common.nextStep, "Agree on a next step together.");
   const activity = activityId ? (s.learningActivities || []).find((item) => item.id === activityId) : null;
-  if (activityId && (!activity || activity.resourceId !== resourceId || (resourceVersion && activity.resourceVersion !== resourceVersion) || audience !== findResource(activity?.resourceId, activity?.resourceVersion)?.audience || !["resource", "packet"].includes(documentType))) throw Error("Choose a worksheet recorded in this student’s portfolio.");
-  const resource = findResource(resourceId, activity?.resourceVersion || resourceVersion);
-  if (["resource", "packet"].includes(documentType) && (resource?.audience !== audience || (audience === "student" && activity && mode === "completed" && !activity.shareResponses))) throw Error("Review and approve this worksheet’s responses for a student handout, or choose a blank worksheet.");
+  const resource = activity ? activityResource(activity) : findResource(resourceId, resourceVersion);
+  if (activityId && (!activity || activity.resourceId !== resourceId || (resourceVersion && activity.resourceVersion !== resourceVersion) || audience !== resource?.audience || !["resource", "packet"].includes(documentType))) throw Error("Choose a worksheet recorded in this student’s portfolio.");
+  if (["resource", "packet"].includes(documentType) && (resource?.audience !== audience || (audience === "student" && activity && mode === "completed" && activity.shareResponses !== true))) throw Error("Review and approve this worksheet’s responses for a student handout, or choose a blank worksheet.");
   const titles = { plan: "Student planning summary", annual: "Annual review", resource: resource?.title, packet: "Student meeting packet" };
   let title = audience === "transfer" ? "Portfolio transfer index" : titles[documentType];
   if (mode === "blank") title += " · Blank worksheet";

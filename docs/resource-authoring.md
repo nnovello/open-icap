@@ -94,8 +94,21 @@ Sources and editions are versioned in `resourceSources`; new templates reference
 
 In **ICAP guide**, filter the collection to **Conversation starters**. W01–W08 are printable student activities. Open the staff guide for the teaching prompt, possible follow-up and any worked example. A planning conversation may span more than one meeting.
 
-School administrators can create a blank worksheet, customize a recommended student worksheet and hide or restore library recommendations for their own school. District administrators select one authorized school at a time. Educators can print available copies. A school copy is an independent, versioned print template. A later edit or change of visibility preserves prior versions. Hiding a recommendation changes the library view only. It leaves portfolio records, assignments, documentation and task choices intact. School-authored prompts stay separate from model guidance, completion checks and approval logic. Keep personal information out of reusable templates. The fictional demo keeps school edits only until reload.
+### Worksheet studio
 
-For a recommended worksheet, save or open the matching student record and choose **Scan or upload pages**. For a custom page, open the student's portfolio evidence and include the worksheet title and version in the note. Use direct camera capture or upload an existing file. With a direct scan the camera stops as soon as a frame is captured. Review it before uploading. The preview clears on privacy lock, tab hide or cancellation. A confirmed upload uses the existing authenticated evidence route for the selected student and year. The demo holds only fictional attachments in tab memory.
+Choose a school in **ICAP guide → Worksheet studio**. Keep student names and case details out of reusable prompts. Create a blank worksheet or customize a recommended worksheet. Add, remove or reorder up to eight prompts with optional hints and response choices. Preview the printed page before saving.
+
+| Role | Library and permissions | Work with students |
+| --- | --- | --- |
+| District admin | Manage district originals and any school library. Set each school's admin and educator permissions. | Use, assign and schedule shared copies. District templates can be scheduled across schools. |
+| School admin | With district permission, manage the school's copies, adapt district templates, hide or restore recommendations and set educator permissions. | Use, assign and schedule shared copies within the school, including when library management is off. |
+| Educator with editing access | When enabled, make personal templates. Changes leave shared originals intact. | Record individual work in owned portfolios. Planning and group assignment require a separate grant. |
+| Read-only educator | Print available templates. | Review progress within existing student access. |
+
+School management and educator assignment start enabled. Personal authoring starts disabled. Disabling personal authoring hides personal templates until re-enabled. A personal template is private in the library. Once used with a student, its exact questions become part of the student record for authorized staff. Hiding a recommendation only changes its library visibility. Editing or hiding a custom template preserves saved student copies and existing schedules. The demo role selector simulates studio and progress permissions with fictional data until reload.
+
+Choose **Use in a student record** or **Assign to students**. Custom records appear under **Supports** and in worksheet progress. Select **Schedule** on a shared template to set a release date and deadline. Personal copies cannot be scheduled. Saved versions count toward the existing 60,000-byte annual worksheet limit per student. Reusable prompts stay outside AI assistance and official learning-element decisions.
+
+For both recommended and custom worksheets, open the matching student record and choose **Scan or upload pages**. Use direct camera capture or upload an existing file. With a direct scan the camera stops as soon as a frame is captured. Review it before uploading. The preview clears on privacy lock, tab hide or cancellation. A confirmed upload uses the existing authenticated evidence route for the selected student and year. The demo holds only fictional attachments in tab memory.
 
 When revisiting a worksheet, staff can copy a single response or enter one action from paper. Read the current plan with the student and explicitly confirm a change to the agreed next step. Recording the worksheet still requires a response or attached page. A scan alone does not approve documentation. Student and family messages are optional drafts for manual review. They are excluded from form submission.

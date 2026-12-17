@@ -22,13 +22,24 @@ export function tasksMarkup(data, { year, today, visible, detail, view = 'active
 export function taskFormMarkup(data, draft, { today, editing = false }) {
   const select = (label,name,values,value,disabled=false) => `<label>${e(label)}<select name="${name}" ${disabled ? 'disabled' : ''}>${values.map(([id,label]) => `<option value="${e(id)}" ${String(id) === String(value) ? 'selected' : ''}>${e(label)}</option>`).join('')}</select></label>`;
   const input = (label,name,value,type='text') => `<label>${e(label)}<input name="${name}" type="${type}" value="${e(value || '')}" ${name === 'title' ? 'maxlength="200"' : ''} required></label>`;
-  const resources = resourceCatalog.filter(resource => resource.audience !== 'staff');
   const activity = draft.resourceId ? 'worksheet:'+draft.resourceId+':'+draft.resourceVersion : draft.requirementId ? 'requirement:'+draft.requirementId : '';
+  const custom = draft.resourceId?.startsWith('custom-');
+  const chooseSchools = data.district && (!custom || draft.template?.scope === 'district');
+  const schools = data.schools.filter(school => chooseSchools || school.id === draft.schoolId).map(school=>[school.id,school.name]);
+  if (chooseSchools) schools.unshift(['__choose__','Choose school scope…'],['','All schools in the district']);
+  else if (editing && !draft.schoolId) schools.unshift(['','All schools in the district']);
+  // Edits retain the original version even when the library has changed.
+  // Never look up the latest title or include the worksheet questions here.
+  const activities = custom
+    ? [[activity, `${draft.template?.title || 'Custom worksheet'} · version ${draft.resourceVersion}`]]
+    : [['','Choose an activity…'],
+      ...resourceCatalog.filter(resource => resource.audience !== 'staff').map(resource=>['worksheet:'+resource.id+':'+resource.version,resource.title+' · worksheet']),
+      ...requirements.map(requirement=>['requirement:'+requirement.id,requirement.title+' · documentation review'])];
   return `${draft.notes?.length ? `<div class="notice"><strong>Review this draft</strong><ul>${draft.notes.map(note=>`<li>${e(note)}</li>`).join('')}</ul><p>Nothing has been saved. This draft was prepared locally.</p></div>` : ''}<div class="task-form">
-  ${select('Task type','kind',[['student','Student activity'],['educator','Educator task']],draft.kind,editing)}
+  ${select('Task type','kind',[['student','Student activity'],['educator','Educator task']],draft.kind,editing || custom)}
   ${select('Who','grade',[['','Choose a grade…'],[9,'All 9th graders'],[10,'All 10th graders'],[11,'All 11th graders'],[12,'All 12th graders'],[0,'All grades']],draft.grade,editing)}
-  ${select('School','schoolId',data.district ? [['__choose__','Choose school scope…'],['','All schools in the district'],...data.schools.map(school=>[school.id,school.name])] : data.schools.map(school=>[school.id,school.name]),draft.schoolId ?? '__choose__',editing || !data.district)}
-  <div data-task-student ${draft.kind === 'educator' ? 'hidden' : ''}>${select('Activity or completion rule','activity',[['','Choose an activity…'],...resources.map(resource=>['worksheet:'+resource.id+':'+resource.version,resource.title+' · worksheet']),...requirements.map(requirement=>['requirement:'+requirement.id,requirement.title+' · documentation review'])],activity,editing)}<p class="tiny muted">Worksheet completion is tracked from saved responses or pages. Documentation tasks follow the staff review status.</p></div>
+  ${select('School','schoolId',schools,draft.schoolId ?? '__choose__',editing || !chooseSchools)}
+  <div data-task-student ${draft.kind === 'educator' ? 'hidden' : ''}>${select(custom ? 'Worksheet' : 'Activity or completion rule','activity',activities,activity,editing)}<p class="tiny muted">${custom ? 'This schedule keeps the selected worksheet version, including when it repeats each year. Record responses or scanned pages to complete it.' : 'Worksheet completion is tracked from saved responses or pages. Documentation tasks follow the staff review status.'}</p></div>
   <div data-task-educator ${draft.kind !== 'educator' ? 'hidden' : ''}>${select('Assign to','assignee',[['','Choose recipients…'],['all','All educators in the selected schools'],...data.members.filter(member=>data.district || member.role === 'staff').map(member=>[member.id,`${member.ownerName || member.name}${member.role === 'school_admin' ? ' · School Admin' : ''} · ${data.schools.find(school=>school.id===member.schoolId)?.name || ''}`])],draft.assignee,editing)}<p class="tiny muted">Educator tasks are completed once per recipient, per portfolio year.</p></div>
   ${input('Task title','title',draft.title)}
   ${input('Due by','due',draft.due,'date')}

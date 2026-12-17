@@ -1,4 +1,6 @@
 import { fail, token, scopeFor } from './security.mjs';
+import { resolveWorksheetRevision } from './school-worksheets.mjs';
+import { isCustomWorksheetRef } from '../public/school-worksheet-policy.mjs';
 import { validateTask, taskAcademicYear, taskOccurrence, taskStudentMatches, taskStudentProgress, taskStudentDue, taskDisplayStatus, taskLocalDay } from '../public/task-policy.mjs';
 
 export const taskToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -66,6 +68,25 @@ export async function listTasks(db,m,year,today) {
   return { tasks, year, canCreate:taskAdmin(m), district:m.role === 'district_admin', ...contextDirectory(context) };
 }
 const contextDirectory = context => ({ schools:context.schools,members:context.members });
+// Use only the authenticated portfolio row from scopedStudent. A support
+// assignment alone never grants access to an owner's scheduled worksheet.
+export async function canStartScheduledWorksheet(db,m,studentRow,resourceId,resourceVersion) {
+  if (!isCustomWorksheetRef(resourceId,resourceVersion) || !m.tenant_id || studentRow.tenant_id !== m.tenant_id) return false;
+  if (!taskAdmin(m) && m.role !== 'staff') return false;
+  if (m.role !== 'district_admin' && m.school_id !== studentRow.school_id) return false;
+  const student = JSON.parse(studentRow.payload);
+  if (m.role === 'staff' && (!m.can_edit || !m.owner_name || student.owner !== m.owner_name)) return false;
+  const rows = await taskRows(taskQ(db,`SELECT payload FROM scheduled_tasks
+    WHERE tenant_id=? AND (school_id IS NULL OR school_id=?)
+      AND json_extract(payload,'$.kind')='student' AND json_extract(payload,'$.state')='active'
+      AND json_extract(payload,'$.resourceId')=? AND json_extract(payload,'$.resourceVersion')=?`,
+    m.tenant_id,studentRow.school_id,resourceId,resourceVersion));
+  const today = taskToday();
+  return rows.some(row => {
+    const task = JSON.parse(row.payload), occurrence = taskOccurrence(task,student.year);
+    return occurrence && occurrence.available <= today && taskStudentMatches(task,student,occurrence.year);
+  });
+}
 export async function taskDetail(db,m,id,year,today,page = 0) {
   try { year = taskAcademicYear(year); } catch(error) { fail(400,error.message); }
   if (!Number.isInteger(page) || page < 0) fail(400,'Choose a valid task page.');
@@ -93,6 +114,11 @@ export async function saveTask(db,m,raw,id = null) {
     if (!Number.isInteger(raw.version) || raw.version !== old.version) fail(409,'The schedule changed. Refresh before saving.');
     for (const field of ['kind','schoolId','grade','year','resourceId','resourceVersion','requirementId','assignee']) if (old[field] !== task[field]) fail(400,'Keep the original group and completion rule. Create another task for a different group or activity.');
   } else if ((await taskQ(db,'SELECT COUNT(*) AS n FROM scheduled_tasks WHERE tenant_id=?',m.tenant_id).first()).n >= 500) fail(409,'The district has reached its 500-schedule limit.');
+  // Only the original, immutable reference on an existing schedule can use
+  // an older revision. Neither the client nor the task supplies its content.
+  if (task.resourceId.startsWith('custom-')) {
+    await resolveWorksheetRevision(db,m,task.schoolId,task.resourceId,task.resourceVersion,{scheduled:true,allowHistorical:Boolean(old)});
+  }
   const mutation = token(), taskId = id || token();
   const write = old ? taskQ(db,'UPDATE scheduled_tasks SET payload=?,version=version+1,mutation_id=?,updated_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND id=? AND version=?',JSON.stringify(task),mutation,m.tenant_id,taskId,old.version) : taskQ(db,'INSERT INTO scheduled_tasks(tenant_id,id,school_id,authority,payload,mutation_id) VALUES(?,?,?,?,?,?)',m.tenant_id,taskId,task.schoolId || null,m.role,JSON.stringify(task),mutation);
   const result = await db.batch([write,taskAudit(db,m,{ ...task,id:taskId },`Task schedule ${old ? task.state !== old.state ? task.state === 'archived' ? 'archived' : 'restored' : 'updated' : 'created'}: ${taskId}`,mutation)]);

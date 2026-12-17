@@ -104,6 +104,8 @@ Workflow events and correction amendments stay in the tenant/student scope, with
 
 ## School worksheet libraries and direct scans
 
-Apply 0011_school_worksheets.sql after 0010 before serving this version. The migration adds school-scoped template revisions and recommendation visibility. Existing activity records and evidence remain unchanged. Version history is retained when a template is hidden.
+After migration 0010, apply `0011_school_worksheets.sql` and `0012_worksheet_permissions.sql` in order before serving this version. The migrations add template history, school recommendation visibility, district and personal templates and per-school settings. Existing activities remain intact. Verify the defaults in **ICAP guide → Worksheet studio → Permissions** for each school. School admins can manage their own library and educators with editing access can plan and assign work to their own students. Educator personal copies are opt-in.
+
+Test district and school template scope, private library isolation, read-only access and revocation on fictional records. Saved prompts become part of the student portfolio and stay available to authorized staff even when the creator loses access to the library. Review [worksheet roles and limits](resource-authoring.md#worksheet-studio) before inviting educators.
 
 The app and fictional demo permit camera access from their own origin. Additional host policies can restrict camera use. The scanner requires a secure top-level page, a supported camera and user permission. It does not request microphone access. Direct capture bypasses the photo library and does not write to persistent application storage on the device. The browser or operating system may create temporary data. Schools requiring a guarantee of no local writes should keep the camera disabled. Choosing an existing file is a separate workflow. Test phones and laptop webcams with fictional pages before staff use.
