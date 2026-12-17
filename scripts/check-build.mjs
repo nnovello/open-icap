@@ -4,6 +4,12 @@ import worker from "../dist/server/index.js";
 for (const path of [
   "/",
   "/demo",
+  "/app",
+  "/worksheet-camera.mjs",
+  "/worksheet-camera.css",
+  "/school-worksheet-policy.mjs",
+  "/school-worksheets.mjs",
+  "/school-worksheets.css",
   "/demo-join",
   "/demo-join.mjs",
   "/login",
@@ -57,6 +63,8 @@ for (const path of [
 ]) {
   const r = await worker.fetch(new Request("https://icap.test" + path), {});
   assert.equal(r.status, 200, path);
+  const camera = ["/app", "/demo"].includes(path) ? "camera=(self)" : "camera=()";
+  assert.equal(r.headers.get("Permissions-Policy"), camera + ", microphone=(), geolocation=(), payment=()", path);
   assert.equal(r.headers.get("Cache-Control"), "private, no-store");
   assert.ok((await r.text()).length > 0);
 }

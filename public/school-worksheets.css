@@ -1,0 +1,35 @@
+[data-school-studio]:empty { display: none; }
+[data-school-studio] {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #f6f9fd;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+[data-school-studio] p { font-size: 13px; margin: 7px 0; line-height: 1.55; color: var(--muted); }
+[data-school-studio] label { font-size: 13px; color: var(--ink); min-width: 0; margin: 6px 0; }
+[data-school-studio] :is(select, input, textarea) { font-size: 14px; font-weight: 400; min-width: 0; max-width: 100%; }
+[data-school-studio] :is(h3, legend) { color: var(--primary-strong); font-weight: 700; }
+[data-school-studio] summary { cursor: pointer; font-size: 13px; padding: 8px 0; color: var(--primary); font-weight: 600; }
+[data-school-studio] [data-status] { color: var(--primary-strong); font-weight: 650; }
+[data-school-studio] [data-status]:empty { display: none; }
+[data-school-studio] [data-preview]:not(:empty) { margin-top: 16px; background: white; padding: 12px; border-radius: 8px; }
+[data-school-studio] iframe { width: 100%; min-height: 60vh; border: 1px solid var(--line); margin-top: 12px; }
+.studio-head, .studio-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.studio-head { justify-content: space-between; }
+.studio-head label { width: min(100%, 320px); }
+.studio-row :is(strong, span) { flex: 1 1 220px; font-size: 14px; }
+.studio-item { border-top: 1px solid var(--line); padding: 12px 0 6px; }
+.studio-item details { margin: 4px 8px; }
+.studio-tools { align-items: end; margin-top: 12px; }
+.studio-tools label { margin: 0; flex: 1 1 280px; }
+.studio-edit fieldset { margin: 16px 0; border: 1px solid var(--line); border-radius: 8px; background: white; min-width: 0; padding: 12px 16px; }
+.studio-edit fieldset label { display: block; margin-bottom: 12px; }
+.studio-edit textarea { min-height: 58px; }
+@media(max-width:680px) {
+  [data-school-studio], .studio-edit fieldset { padding: 12px; }
+  [data-school-studio] :is(input, textarea, select) { font-size: 16px; }
+  [data-school-studio] .btn { min-height: 44px; white-space: normal; }
+}

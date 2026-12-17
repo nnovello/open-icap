@@ -1,7 +1,7 @@
 export function createDisplayPrivacyIdleTimer(eventTarget, onIdle) {
   let visible = false;
   let timer;
-  const activityEvents = ["mousemove", "mousedown", "wheel"];
+  const activityEvents = ["mousemove", "mousedown", "wheel", "pointerdown", "touchstart", "keydown"];
   const reset = () => {
     clearTimeout(timer);
     if (!visible) return;

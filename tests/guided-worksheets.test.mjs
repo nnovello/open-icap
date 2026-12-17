@@ -10,7 +10,7 @@ import {safeCompletion} from '../safe-ai/runtime.mjs';
 import {worksheetProgressModel} from '../public/worksheet-progress.mjs';
 
 test('current worksheets guide every prompt while the task determines the count',()=>{
- assert.equal(resourceCatalog.length,45);
+ assert.equal(resourceCatalog.length,53);
  assert.deepEqual([...new Set(resourceCatalog.map(r=>r.questions.length))].sort(),[2,3,4,5]);
  for(const r of resourceCatalog){
   const activity=newLearningActivity(r,{id:'guided',date:'2026-11-30',owner:'Staff'});

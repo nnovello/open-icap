@@ -51,7 +51,7 @@ assets["/demo.html"] = {
 const security = (
   await readFile(path.join(root, "src/security.mjs"), "utf8")
 ).replace(/^export /gm, "");
-const resourceModules = (await Promise.all(["quality-elements", "resource-catalog", "worksheet-document", "learning-policy", "evidence-review-policy"].map(async (name) => (await readFile(path.join(root, "public", name + ".mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "")))).join("\n");
+const resourceModules = (await Promise.all(["quality-elements", "resource-catalog", "school-worksheet-policy", "worksheet-document", "learning-policy", "evidence-review-policy"].map(async (name) => (await readFile(path.join(root, "public", name + ".mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "")))).join("\n");
 const model = (
   await readFile(path.join(root, "public/model.mjs"), "utf8")
 ).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
@@ -76,6 +76,7 @@ const privacyWorkflowSource = (await readFile(path.join(root, "public/privacy-wo
 const privacyRequestsSource = (await readFile(path.join(root, "src/privacy-requests.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const taskPolicySource = (await readFile(path.join(root, "public/task-policy.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const taskSource = (await readFile(path.join(root, "src/tasks.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
+const schoolWorksheetServer = (await readFile(path.join(root, "src/school-worksheets.mjs"), "utf8")).replace(/^import.*;\r?\n/gm, "").replace(/^export /gm, "");
 const worker = (
   await readFile(path.join(root, "src/worker.mjs"), "utf8")
 ).replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\r?\n/gm, "");
@@ -85,7 +86,7 @@ await mkdir(path.join(root, "dist/server"), { recursive: true });
 await mkdir(path.join(root, "dist/.openai"), { recursive: true });
 await writeFile(
   path.join(root, "dist/server/index.js"),
-  `globalThis.__ICAP_ASSETS__=${JSON.stringify(assets)};\n${security}\n${resourceModules}\n${model}\n${aiPolicy}\n${tierPolicy}\n${searchGuidance}\n${searchContext}\n${ai}\n${demoIdentity}\n${demoInvitations}\n${demoAI}\n${reminderPolicySource}\n${reminders}\n${evidencePolicy}\n${evidence}\n${branding}\n${invitationSecurity}\n${staffSource}\n${licenseModules}\n${privacyOperations}\n${privacyWorkflowSource}\n${privacyRequestsSource}\n${taskPolicySource}\n${taskSource}\n${worker}`,
+  `globalThis.__ICAP_ASSETS__=${JSON.stringify(assets)};\n${security}\n${resourceModules}\n${model}\n${aiPolicy}\n${tierPolicy}\n${searchGuidance}\n${searchContext}\n${ai}\n${demoIdentity}\n${demoInvitations}\n${demoAI}\n${reminderPolicySource}\n${reminders}\n${evidencePolicy}\n${evidence}\n${branding}\n${invitationSecurity}\n${staffSource}\n${licenseModules}\n${privacyOperations}\n${privacyWorkflowSource}\n${privacyRequestsSource}\n${taskPolicySource}\n${taskSource}\n${schoolWorksheetServer}\n${worker}`,
 );
 try {
   await writeFile(path.join(root, "dist/.openai/hosting.json"), await readFile(path.join(root, ".openai/hosting.json")));

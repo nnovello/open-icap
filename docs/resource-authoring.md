@@ -1,6 +1,6 @@
 # Maintaining Open ICAP worksheets
 
-Open ICAP owns the worksheet wording and layout. Government documents provide references and learning guidance; they do not approve these worksheets. The library currently contains 45 published worksheets, with a focused five-minute purpose and a suitable number of short, guided prompts each. The current catalog maps to every documentation component and all 23 elements in the high-school quality-indicator source.
+Open ICAP owns the worksheet wording and layout. Government documents provide references and learning guidance; they do not approve these worksheets. The library currently contains 53 published worksheets, with a focused five-minute purpose and a suitable number of short, guided prompts each. The current catalog maps to every documentation component and all 23 elements in the high-school quality-indicator source.
 
 The same template supports blank printing, staff entry of responses in a student portfolio, handwritten-page uploads and controlled printing of approved responses. Learning-element reviews remain independent of documentation decisions, support tiers and graduation demonstrations.
 
@@ -89,3 +89,13 @@ Full documents reviewed:
 Complete relevant current web guidance was also reviewed for financial aid, CASFA (including English/Spanish FAQ sections), COF, admissions, concurrent/dual enrollment, disability services, apprenticeships, My Colorado Journey, ICAP and graduation guidelines. Avoid fixed deadlines, award amounts and salary promises. CDHE’s admissions page includes historical announcements; worksheets send users to the institution for current requirements. CASFA guidance distinguishes state/institutional aid from federal aid and directs users to one application per aid year. Eligibility, immigration details and contributor data are never collected by these worksheets.
 
 Sources and editions are versioned in `resourceSources`; new templates reference the reviewed source IDs and full-document locators. Earlier source records intentionally retain their original review limitations for historical accuracy. A future update adds a new source/template revision and preserves saved work and assignment cohorts pinned to earlier versions.
+
+## Conversation starters and school copies
+
+In **ICAP guide**, filter the collection to **Conversation starters**. W01–W08 are printable student activities. Open the staff guide for the teaching prompt, possible follow-up and any worked example. A planning conversation may span more than one meeting.
+
+School administrators can create a blank worksheet, customize a recommended student worksheet and hide or restore library recommendations for their own school. District administrators select one authorized school at a time. Educators can print available copies. A school copy is an independent, versioned print template. A later edit or change of visibility preserves prior versions. Hiding a recommendation changes the library view only. It leaves portfolio records, assignments, documentation and task choices intact. School-authored prompts stay separate from model guidance, completion checks and approval logic. Keep personal information out of reusable templates. The fictional demo keeps school edits only until reload.
+
+For a recommended worksheet, save or open the matching student record and choose **Scan or upload pages**. For a custom page, open the student's portfolio evidence and include the worksheet title and version in the note. Use direct camera capture or upload an existing file. With a direct scan the camera stops as soon as a frame is captured. Review it before uploading. The preview clears on privacy lock, tab hide or cancellation. A confirmed upload uses the existing authenticated evidence route for the selected student and year. The demo holds only fictional attachments in tab memory.
+
+When revisiting a worksheet, staff can copy a single response or enter one action from paper. Read the current plan with the student and explicitly confirm a change to the agreed next step. Recording the worksheet still requires a response or attached page. A scan alone does not approve documentation. Student and family messages are optional drafts for manual review. They are excluded from form submission.

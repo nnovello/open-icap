@@ -1,3 +1,4 @@
+import { listSchoolWorksheets, writeSchoolWorksheet } from "./school-worksheets.mjs";
 import { listTasks, taskDetail, saveTask, completeEducatorTask, taskToday, taskCurrentYear } from './tasks.mjs';
 import {
   HttpError,
@@ -1103,6 +1104,8 @@ export async function route(
         402,
         "A hosted subscription is required. Record retrieval remains available.",
       );
+    if (path === "/api/school-worksheets" && req.method === "GET") return response(await listSchoolWorksheets(db, m, u.searchParams.get("schoolId")));
+    if (path === "/api/school-worksheets" && req.method === "POST") return response(await writeSchoolWorksheet(db, m, await bodyJson(req)));
     if (path === "/api/tasks" && req.method === "GET") return response(await listTasks(db,m,u.searchParams.get("year") || taskCurrentYear(),taskToday()));
     if (path === "/api/tasks" && req.method === "POST") return response(await saveTask(db,m,await bodyJson(req)),201);
     const taskMatch = path.match(/^\/api\/tasks\/([A-Za-z0-9_-]+)(?:\/(completion))?$/);
@@ -1423,7 +1426,12 @@ export async function route(
   const asset = assets[file];
   if (!asset) return response({ error: "Page not found." }, 404);
   return new Response(asset.base64 ? Uint8Array.from(atob(asset.base64), (c) => c.charCodeAt(0)) : asset.body, {
-    headers: { ...SECURITY_HEADERS, "Content-Type": asset.type },
+    headers: {
+      ...SECURITY_HEADERS, "Content-Type": asset.type,
+      ...(["/app.html", "/demo.html"].includes(file) ? {
+        "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=()",
+      } : {}),
+    },
   });
 }
 export default {

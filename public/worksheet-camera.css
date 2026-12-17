@@ -1,0 +1,31 @@
+.worksheet-camera {
+  margin: 16px 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.worksheet-camera h3 { font-size: 16px; margin: 0; }
+.worksheet-camera p { margin: 8px 0; line-height: 1.5; font-size: 14px; }
+.worksheet-camera .scan-warning { color: var(--amber); background: var(--warning-bg); padding: 10px; border-radius: 6px; }
+.worksheet-camera video,
+.worksheet-camera canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 42vh;
+  max-height: 42dvh;
+  object-fit: contain;
+  background: var(--ink);
+  border-radius: 8px;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.worksheet-camera [hidden], .worksheet-camera [data-scan-status]:empty { display: none; }
+.worksheet-camera [data-scan-status] { color: var(--ink); font-weight: 550; }
+.worksheet-camera .scan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.worksheet-camera .btn { min-height: 44px; font-size: 14px; white-space: normal; }
+@media (max-width: 500px) {
+  .worksheet-camera { padding: 12px; }
+  .worksheet-camera .btn { flex: 1 1 auto; padding: 9px; }
+}

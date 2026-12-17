@@ -560,6 +560,23 @@ export function documentPage(title, audience, body, { year = "", prepared = TODA
     .worksheet{font-size:10.5pt;line-height:1.38}.worksheet-purpose{font-weight:650;margin-bottom:7px}.worksheet-instructions,.worksheet-date{font-size:9pt;margin:7px 0}.worksheet-reading{padding:8px 10px;border:1px solid #aaa;background:#f5f7f7;font-size:9pt;margin:9px 0}.worksheet-question{margin:12px 0;break-inside:avoid}.worksheet-question h2{font-size:10.5pt;margin:0 0 4px}.worksheet-hint{font-size:9pt;margin:0 0 6px;color:#3b4650}.worksheet-answer{min-height:82px;border:1px solid #aaa;border-radius:3px;padding:8px;background:repeating-linear-gradient(white,white 23px,#e6e6e6 24px);overflow-wrap:anywhere}.worksheet-answer p{margin:0;background:white;white-space:pre-wrap}.worksheet-context{font-size:9pt;padding:7px;border-left:2px solid #777;margin:6px 0}.worksheet-sources{font-size:8pt;border-top:1px solid #888;padding-top:7px;margin-top:14px;break-inside:avoid}.worksheet-sources p{margin:4px 0}.worksheet-sources a{color:inherit}
     .worksheet-guidance{font-size:8.5pt;line-height:1.25;margin:2px 0 4px}.worksheet-guidance p{margin:2px 0;white-space:normal}.worksheet-example{color:#33434d}.worksheet[data-question-count="2"] .worksheet-answer{min-height:120px}.worksheet[data-question-count="4"] .worksheet-answer{min-height:54px}.worksheet[data-question-count="5"] .worksheet-answer,.worksheet[data-question-count="6"] .worksheet-answer,.worksheet[data-question-count="7"] .worksheet-answer,.worksheet[data-question-count="8"] .worksheet-answer{min-height:46px}.worksheet[data-question-count="4"] .worksheet-question,.worksheet[data-question-count="5"] .worksheet-question{margin:8px 0}.worksheet[data-question-count="5"] .worksheet-question h2{font-size:10.5pt}.worksheet[data-question-count="5"] .worksheet-guidance{font-size:8pt}
     .worksheet-document:has(.worksheet[data-question-count="5"]) h1{margin:6px 0}.worksheet[data-question-count="5"] .worksheet-answer{min-height:40px}.worksheet[data-question-count="5"] .worksheet-question{margin:4px 0}.worksheet[data-question-count="5"] .worksheet-reading{padding:5px 8px;margin:6px 0}.worksheet[data-question-count="5"] .worksheet-sources{margin-top:8px;padding-top:5px}
+    .worksheet-document:has([data-conversation]) h1{font-size:19pt;margin:6pt 0}
+    .worksheet-document:has([data-conversation]) .metadata{margin:5pt 0 0}
+    .worksheet[data-conversation]{font:11pt/1.26 Arial,sans-serif;color:#15314b}
+    [data-conversation] p{margin:5pt 0}
+    [data-conversation] .paper-meta,[data-conversation] .paper-note{font-size:9pt;color:#135f59}
+    [data-conversation] .compare{display:flex;gap:9pt;margin:6pt 0}
+    [data-conversation] .compare div{flex:1;font-size:10pt;border:1px solid #859993;border-radius:4pt;padding:6pt}
+    [data-conversation] .worksheet-question{margin:9pt 0 0}
+    [data-conversation] .worksheet-question h2{font-size:11pt;margin:0}
+    [data-conversation] .cue{font-size:9pt;color:#344751;margin:2pt 0}
+    [data-conversation] .worksheet-answer{border:0;border-radius:0;border-bottom:1px solid #869899;min-height:46pt;position:relative;background:none}
+    [data-conversation] .worksheet-answer:before{position:absolute;content:"";top:50%;width:100%;left:0;border-bottom:.5pt solid #a5b6b9}
+    [data-conversation] .agreed{border:1pt solid #106760;padding:7pt;border-radius:4pt}
+    [data-conversation] .agreed h2{color:#106760}
+    [data-conversation] .agreed .worksheet-answer{min-height:24pt}
+    [data-conversation] .agreed .worksheet-answer:before{display:none}
+    [data-conversation] .worksheet-sources{border:none;margin:4pt 0;padding:0}
     @page{size:letter;margin:12mm 14mm 14mm}@media print{body{margin:0;padding:0;max-width:none;color:#000}.print-footer{display:block;border-top:1px solid #000;margin-top:3mm;padding:2mm 0;font-size:8pt;font-weight:700;white-space:normal}a{color:#000;text-decoration:underline}.document-section>.audience{display:none}.document-section:has(.worksheet)>h2{font-size:14pt;margin:10px 0}.document-section:has(.worksheet)>p{font-size:9pt;margin:6px 0}}
     </style></head><body class="${worksheetDocument ? "worksheet-document" : ""}"><table class="print-page-frame"><thead><tr><td><div class="audience">${e(label)}</div></td></tr></thead><tbody><tr><td><p class="metadata">OPEN ICAP${year ? ` · ${e(year)}` : ""} · Prepared ${e(prepared)}</p><h1>${e(title)}</h1>${body}</td></tr></tbody><tfoot><tr><td><footer class="print-footer">${e(label)} · OPEN ICAP${year ? ` · ${e(year)}` : ""}</footer></td></tr></tfoot></table></body></html>`;
 }

@@ -93,6 +93,14 @@
     "funding-choices@2": "82e1bdf9e533d252b8e36911aa8f464881e57ceb463ec222f685c137c6a34e93",
     "aid-vocabulary@2": "b8cc468f3a6c7d33f0dc4f7b46879feebea2911547319982556f470992d6ff04",
     "family-information-check@2": "8238d66fe87fa63fd2568b45f80ed7bfce9b9bf65498928e6ea6c10e0c0f88b0",
-    "evidence-explanation@2": "f7fe22417b0533769524de0f1e10ac137666fb55ba5d52ac78516af775cd22cc"
+    "evidence-explanation@2": "f7fe22417b0533769524de0f1e10ac137666fb55ba5d52ac78516af775cd22cc",
+    "try-a-role@1": "65a3edb527e0e42d67ac68ba8ace04e869d23c7bf13fa333078fee046b9c45d1",
+    "bike-business@1": "058203ce67b888787ffd1913974b8dc37d0872a7a14cc376fe039fe8e09f1c52",
+    "group-moment@1": "88de8e1871756c7a0e45711c0bb48c0b035f2f529fbf829aac856e869a483787",
+    "memory-trial@1": "d403ed6a350d29dbb187ea52464395dcaf4d674016c59ba105d430b91a893332",
+    "lab-by-bus@1": "7d1c8a86e25d28a348a064cfa565aa77fcd5962ea0be14f69ace96e217386749",
+    "training-money@1": "e40930957dc6983663aeffa5a545d8ad8c1ac166cb5e53de6ce8f67166726671",
+    "course-credit@1": "83b65795bfe57da5b314fb4b2b66d8beab37fc14a3b2df583b7c6cbe8a4f4f61",
+    "check-back@1": "cb19d1291b02960cdafa5d5053760435d9d4d11fd30e406d83280aaff42261fd"
   }
 }

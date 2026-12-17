@@ -1,3 +1,5 @@
+import { mountWorksheetCamera } from "./worksheet-camera.mjs";
+import { mountSchoolWorksheets } from "./school-worksheets.mjs";
 import { demoLearningPortfolios } from './demo-learning.mjs';
 import { tasksMarkup, taskFormMarkup } from './task-ui.mjs';
 import { validateTask, taskAcademicYear, taskOccurrence, taskStudentProgress, taskStudentDue, taskStudentMatches, taskDisplayStatus, taskDraftFromQuery } from './task-policy.mjs';
@@ -60,7 +62,7 @@ import { EVIDENCE_ACCEPT, EVIDENCE_MAX_FILES, checkEvidenceFile, evidenceFileTyp
 import { previewEvidenceDocument, closeEvidencePreview } from "./evidence-ui.mjs";
 import { findResource } from "./resource-catalog.mjs";
 import { resourceLibrary, mountResourceLibrary, qualityGuidance } from "./resource-library.mjs";
-import { topicWorksheets, worksheetEditor, mountWorksheetStarters, readWorksheetForm, learningReviewFields } from "./learning-ui.mjs";
+import { topicWorksheets, worksheetEditor, mountWorksheetStarters, readWorksheetForm, applyWorksheetStep, learningReviewFields } from "./learning-ui.mjs";
 import { newLearningActivity, validateLearningActivities, reconcileLearningActivities, invalidateLearningReviews, worksheetAssignmentCandidates, plannedWorksheetRecord, assignPlannedWorksheets } from "./learning-policy.mjs";
 import { worksheetProgress as worksheetProgressMarkup, worksheetAssignmentGroups } from "./worksheet-progress.mjs";
 import { evidenceDecisionError, evidenceExplanationNeeded } from "./evidence-review-policy.mjs";
@@ -173,7 +175,7 @@ const privacyIdleTimer = createDisplayPrivacyIdleTimer(document, () => {
 function privacyButton(context, compact = false) {
   const visible = displayPrivacy.visible;
   const action = visible ? "Hide" : "Reveal";
-  return `<span class="privacy-toggle"><button type="button" class="icon-button privacy-button" data-action="toggle-privacy" data-privacy-context="${context}" aria-label="${action} student information" aria-pressed="${visible}" aria-describedby="privacy-tip-${context}">${icon(visible ? "eyeOff" : "eye")}${compact ? "" : `<span>${visible ? "Details visible" : "Details hidden"}</span>`}</button><span class="privacy-tooltip" id="privacy-tip-${context}" role="tooltip">Click to ${action.toLowerCase()} full student names and other student personal information. Details hide after 10 seconds without mouse activity. Student identity data is encrypted.</span></span>`;
+  return `<span class="privacy-toggle"><button type="button" class="icon-button privacy-button" data-action="toggle-privacy" data-privacy-context="${context}" aria-label="${action} student information" aria-pressed="${visible}" aria-describedby="privacy-tip-${context}">${icon(visible ? "eyeOff" : "eye")}${compact ? "" : `<span>${visible ? "Details visible" : "Details hidden"}</span>`}</button><span class="privacy-tooltip" id="privacy-tip-${context}" role="tooltip">Click to ${action.toLowerCase()} full student names and other student personal information. Details hide after 10 seconds without mouse, keyboard or touch activity. Student identity data is encrypted.</span></span>`;
 }
 function modalPrivacyBar() {
   return `<div class="modal-privacy-bar">${privacyButton("modal")}</div>`;
@@ -184,7 +186,7 @@ function requestStudentName(id) {
 }
 function showPrivacyGate(resume) {
   pendingPrivateAction = resume;
-  modal.innerHTML = `<div class="privacy-gate"><h2>Student information is hidden</h2><p>Reveal full student names and other student personal information to edit records, preview documents or download exports. Details hide after 10 seconds without mouse activity, when you hide them, or when you reload the page.</p>${privacyButton("gate")}<div class="actions"><button type="button" class="btn" data-action="close-modal">Cancel</button></div></div>`;
+  modal.innerHTML = `<div class="privacy-gate"><h2>Student information is hidden</h2><p>Reveal full student names and other student personal information to edit records, preview documents or download exports. Details hide after 10 seconds without mouse, keyboard or touch activity, when you hide them, or when you reload the page.</p>${privacyButton("gate")}<div class="actions"><button type="button" class="btn" data-action="close-modal">Cancel</button></div></div>`;
   if (!modal.open) modal.showModal();
   modal.querySelector('[data-action="toggle-privacy"]')?.focus();
 }
@@ -420,6 +422,10 @@ function render() {
       "",
     )}<div class="nav-label">OVERSIGHT</div><button class="nav-item ${state.page === "privacy" ? "active" : ""}" data-page="privacy">${icon("shield")}Privacy & access</button><button class="nav-item ${state.page === "account" ? "active" : ""}" data-page="account">${icon("card")}Account controls</button><a class="nav-item" href="/research.html" target="_blank" rel="noopener">${icon("book")}Research & sources</a><div class="sidebar-bottom"><div class="sidebar-school-logo">${districtLogoMarkup(state.session.district, state.account.logo)}</div></div></aside><div class="main-shell"><header class="topbar"><div class="topbar-heading"><button class="icon-button mobile-menu" data-action="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="breadcrumbs"><span>Workspace</span><span>/</span><strong>${labels[state.page]}</strong></div></div>${aiSearchMarkup(state.account.ai, state.workspaceQuery, displayPrivacy.visible, state.workspaceFiles, privacyButton("topbar", true))}<div class="top-actions">${state.demo ? '<span class="demo-pill"><i></i>FICTIONAL DATA</span>' : ""}<span class="year-pill">${state.academicYear || "Current portfolios"}</span><div class="topbar-school-logo">${districtLogoMarkup(state.session.district, state.account.logo)}</div><button class="icon-button" data-page="queue" aria-label="Open review queue">${icon("bell")}</button>${accountMenuMarkup(state.session, state.demo)}</div></header><main class="content" id="main">${pageContent()}</main></div></div>`;
   mountResourceLibrary(root);
+  for (const library of root.querySelectorAll("[data-resource-library]")) {
+    const schools = state.tasks.schools?.length ? state.tasks.schools : state.account.staff?.schools || [];
+    mountSchoolWorksheets(library, { schools, role: state.session.role, demo: state.demo, api, session: state.session });
+  }
   bindWorksheetProgress();
   bindPrivacyQueue();
   mountDistrictLogos(root);
@@ -1120,7 +1126,7 @@ function openEvidenceUpload(studentId = "", requirementId = "", initialFiles = [
     modal.querySelector('[name="requirement_id"]').disabled = true;
     const form = modal.querySelector("form");
     form.insertAdjacentHTML("beforeend", `<input type="hidden" name="student_id" value="${e(studentId)}"><input type="hidden" name="requirement_id" value="">`);
-    form.querySelector("h2").textContent = "Upload completed worksheet pages";
+    form.querySelector("h2").textContent = "Scan or upload completed pages";
   }
   const list = modal.querySelector("#evidence-selected-files");
   const picker = modal.querySelector("#evidence-files");
@@ -1136,6 +1142,44 @@ function openEvidenceUpload(studentId = "", requirementId = "", initialFiles = [
   zone.ondrop = (event) => { event.preventDefault(); zone.classList.remove("drag-over"); addFiles([...event.dataTransfer.files]); };
   list.onclick = (event) => { const button = event.target.closest("[data-evidence-remove]"); if (button) { files.splice(Number(button.dataset.evidenceRemove), 1); showFiles(); } };
   showFiles();
+  // A direct scan stays pinned to the open portfolio and year. It never
+  // joins the file picker's queue or follows a change in its destination.
+  const student = state.students.find(item => item.id === studentId);
+  const activity = student?.learningActivities?.find(item => item.id === activityId);
+  const template = activity && findResource(activity.resourceId, activity.resourceVersion);
+  if (!student || (activityId && !template) || !student.year || assignment || initialFiles.length) return;
+  const year = student.year;
+  const form = modal.querySelector("form");
+  const host = document.createElement("div");
+  const destination = document.createElement("p");
+  destination.className = "notice";
+  destination.textContent = [student.name, student.school, year, template ? template.title + " · v" + template.version : "Portfolio evidence"].join(" · ");
+  zone.before(destination, host);
+  const select = form.querySelector('[name="student_id"]');
+  const destinationOK = () => {
+    const current = state.students.find(item => item.id === studentId);
+    return displayPrivacy.visible && state.paid && modal.open && modal.contains(form) &&
+      select.value === studentId && current?.year === year &&
+      (state.session.role !== "staff" || (state.session.canEdit && current.owner === state.session.ownerName)) &&
+      (!activityId || current.learningActivities.some(item => item.id === activityId &&
+        item.resourceId === template.id && item.resourceVersion === template.version));
+  };
+  const dispose = mountWorksheetCamera(host, {
+    demo: state.demo, allowed: destinationOK,
+    onCapture: async file => {
+      if (!destinationOK() || files.length) throw Error("Check the selected portfolio and pending files.");
+      const requirement = activityId ? "" : form.querySelector('[name="requirement_id"]').value;
+      const note = form.querySelector("#evidence-note").value;
+      await uploadEvidenceFiles([file], studentId, requirement, note, () => {}, destinationOK, year, activityId);
+      if (modal.contains(form) || suspendedModalForm === form) modal.close();
+      render();
+      if (state.selected) drawStudent();
+    },
+  });
+  const removeCamera = () => { dispose(); destination.remove(); host.remove(); };
+  select.addEventListener("change", removeCamera, { once: true });
+  picker.addEventListener("change", () => { if (files.length) removeCamera(); });
+  zone.addEventListener("drop", () => { if (files.length) removeCamera(); });
 }
 async function evidenceBlob(studentId, document, downloadFile = false) {
   if (!displayPrivacy.visible) throw Error("Reveal personal information to open evidence.");
@@ -1195,7 +1239,7 @@ function drawStudent() {
             "",
           )}</div><p class="source-note">Local graduation demonstrations are reviewed separately from ICAP evidence coverage.</p><div class="badge-heading"><h2>Annual review</h2><button class="btn small" data-action="export" data-id="${s.id}" data-document="student:annual">Print annual review</button><button class="btn small" data-action="annual-review" data-id="${s.id}">Record review</button></div><div class="panel panel-pad"><p>${e(s.annualDate || "Review not recorded this year.")}</p><p class="muted tiny">${privateText(s.annualChanges || "Record participants, goal changes, course decisions and agreed next steps.")}</p>${studentTopicWorksheets(s, { component: "annual", label: "annual review" })}</div>`
       : state.tab === "evidence"
-        ? `<div class="badge-heading"><h2>Evidence documents</h2><button class="btn small" data-action="evidence-upload" data-id="${s.id}">Upload evidence</button></div>${evidenceDocumentsMarkup(s)}<p class="source-note">Each row is a part of the student’s ICAP documentation. Open Review for what to check, suggested records and the next action. ${c.excluded} conditional components are excluded with a reason. Updated records need a fresh staff check.</p>${documentationRequirements(s)}`
+        ? `<div class="badge-heading"><h2>Evidence documents</h2><button class="btn small" data-action="evidence-upload" data-id="${s.id}">Scan or upload evidence</button></div>${evidenceDocumentsMarkup(s)}<p class="source-note">Each row is a part of the student’s ICAP documentation. Open Review for what to check, suggested records and the next action. ${c.excluded} conditional components are excluded with a reason. Updated records need a fresh staff check.</p>${documentationRequirements(s)}`
         : state.tab === "supports"
           ? `${supportPrimer()}<div class="badge-heading"><h2>Support planning</h2><button class="btn small" data-action="tier" data-id="${s.id}">Review tier</button></div><div class="panel panel-pad">${tierPill(s.tier)}<p class="muted tiny" style="margin-top:8px">${privateText(s.tierReason)}</p>${s.tierStudentInput ? `<p class="eyebrow">STUDENT INPUT / PARTICIPATION</p><p class="muted tiny">${privateText(s.tierStudentInput)}</p>` : ""}<p class="muted tiny">${s.tierReviewedAt ? `Last reviewed: ${e(s.tierReviewedAt.slice(0, 10))} · ${staffName(s.tierReviewedBy)}` : "No staff tier review recorded yet."}</p><p class="muted tiny">Next review: ${e(s.tierReview || "Not scheduled")}</p></div><div class="badge-heading"><h2>Domain supports</h2><button class="btn small" data-action="support" data-id="${s.id}">${icon("plus")}Add support</button></div>${supportAreas(s)}`
           : state.tab === "history"
@@ -1504,6 +1548,7 @@ function assignWorksheet(resourceId) {
 async function editWorksheet(studentId, resourceId, activityId, resourceVersion = "") {
   if (!displayPrivacy.visible) throw Error("Reveal student information to edit a worksheet.");
   await loadEvidence(studentId);
+  if (!displayPrivacy.visible) throw Error("Reveal student information to edit a worksheet.");
   const s = clone(studentId);
   s.learningActivities ||= [];
   const activity = activityId ? s.learningActivities.find((item) => item.id === activityId) : null;
@@ -1513,12 +1558,18 @@ async function editWorksheet(studentId, resourceId, activityId, resourceVersion 
   if (!activity) s.learningActivities.push(record);
   const documents = (state.evidence[studentId] || []).filter((document) => document.academic_year === s.year);
   openModal(resource.title, "Open ICAP worksheet · Write short responses, or save a record for completed handwritten pages. Official sources are linked below.",
-    worksheetEditor(record, resource, documents, state.account.ai), async (data) => {
+    worksheetEditor(record, resource, documents, state.account.ai, s.nextStep), async (data) => {
       if (!displayPrivacy.visible) throw Error("Reveal student information before saving.");
-      readWorksheetForm(data, record, resource);
-      s.learningActivities = validateLearningActivities(s.learningActivities);
-      reconcileLearningActivities(state.students.find((item) => item.id === studentId).learningActivities || [], s.learningActivities, { action: "Learning activity saved", actor: state.session.name, timestamp: new Date().toISOString() });
-      await saveStudent(s, "Learning activity saved");
+      const current = state.students.find((item) => item.id === studentId);
+      if (!current || current.version !== s.version) throw Error("The portfolio changed. Reopen the worksheet to check the current plan.");
+      // Always retry from the snapshot that staff actually saw. A failed save
+      // must not keep an earlier confirmation or a stale worksheet response.
+      const updated = structuredClone(s);
+      readWorksheetForm(data, updated.learningActivities.find((item) => item.id === record.id), resource);
+      updated.learningActivities = validateLearningActivities(updated.learningActivities);
+      reconcileLearningActivities(current.learningActivities || [], updated.learningActivities, { action: "Learning activity saved", actor: state.session.name, timestamp: new Date().toISOString() });
+      applyWorksheetStep(updated, data);
+      await saveStudent(updated, "Learning activity saved");
     }, "Save worksheet");
   mountWorksheetStarters(modal.querySelector("form"), record, resource);
 }

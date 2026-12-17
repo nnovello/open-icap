@@ -7165,6 +7165,759 @@ export const resourceRevisions = [
       }
     ],
     "design": "guided-short"
+  },
+  {
+    "id": "try-a-role",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "C",
+    "components": [
+      "career"
+    ],
+    "elements": [
+      "SA1",
+      "PA1"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 1–2"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "What part would I try?",
+    "purpose": "The school garden has a problem. Seedlings keep drying out. You have 20 minutes to help before the next group arrives.",
+    "reading": "A · Test the soil in three spots and mark where the plants need water.\nB · Show two volunteers how to tell when a plant needs water.",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "Where would you start? What caught your attention?",
+        "hint": "If you’d do something else, sketch it or describe it.",
+        "topics": [
+          "A",
+          "B",
+          "Both",
+          "Something else",
+          "Unsure"
+        ],
+        "example": "I like figuring out why.",
+        "starter": "The part I like is ___."
+      },
+      {
+        "id": "step-2",
+        "text": "Imagine the same jobs at a bike shop. Would you still pick the same one?",
+        "hint": "You could check bikes for flat tires or show someone how to check their own.",
+        "topics": [
+          "Test",
+          "Explain",
+          "Switch"
+        ],
+        "example": "I would still explain it.",
+        "starter": "At the shop, I would ___."
+      },
+      {
+        "id": "step-3",
+        "text": "What could you try for ten minutes to find out if you like that kind of work?",
+        "hint": "You can ask to watch someone first.",
+        "topics": [
+          "Watch",
+          "Try",
+          "Ask"
+        ],
+        "example": "Watch a club volunteer.",
+        "starter": "I could test this by ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W01",
+      "topic": "Career exploration",
+      "open": "Try this when a student says they have no career ideas. Read A and B aloud. Let them invent a third job.",
+      "listen": "Did the student pick the task, the topic, the people or something else? Ask what changed at the bike shop.",
+      "ask": "Where at school could we try the part you liked?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "bike-business",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "C",
+    "components": [
+      "career"
+    ],
+    "elements": [
+      "CA4",
+      "PA1"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 1–2"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "Would I run a bike shop?",
+    "purpose": "Imagine you can fix a flat tire. Two people need repairs on the same afternoon. You only have time for one. Try each role.",
+    "reading": "A · You work at a shop. A teammate books the jobs. You repair a bike and explain the fix.\nB · You run a repair service. You also set the price, choose a time and talk to both riders.",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "As the owner, what would you say to the rider who has to wait?",
+        "hint": "Try just the first sentence. You can act it out with your advisor.",
+        "topics": [
+          "Offer a time",
+          "Explain a limit"
+        ],
+        "example": "Could tomorrow work?",
+        "starter": "I can offer ___."
+      },
+      {
+        "id": "step-2",
+        "text": "Which parts would you want to handle yourself?",
+        "hint": "Choose or add a task. Which would you want help with?",
+        "topics": [
+          "Repair",
+          "Bookings",
+          "Price",
+          "Customer calls",
+          "Unsure"
+        ],
+        "example": "I want help with pricing.",
+        "starter": "I would handle ___."
+      },
+      {
+        "id": "step-3",
+        "text": "What would you ask a person who runs a business before trying it yourself?",
+        "hint": "Try asking about a hard choice they made this week.",
+        "topics": [
+          "Costs",
+          "Customers",
+          "Time"
+        ],
+        "example": "How do you set a price?",
+        "starter": "I would ask ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W02",
+      "topic": "Entrepreneurship",
+      "open": "Offer to play the second rider. If repair work feels unfamiliar, substitute another service the student knows.",
+      "listen": "Separate the appeal of doing the work from taking responsibility for customers, time and price. Both roles need skill.",
+      "ask": "What other kind of work would you like to run someday?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "group-moment",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "I",
+    "components": [],
+    "elements": [
+      "SA2",
+      "ES2"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 1, 4"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "When a group got stuck",
+    "purpose": "Think of a time a group got stuck on a project, a game or a job. A small moment counts. You can use an imagined example and say so.",
+    "reading": "",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "What was happening just before you stepped in?",
+        "hint": "You can draw the scene. Leave out people’s names.",
+        "topics": [
+          "Real moment",
+          "Made-up example"
+        ],
+        "example": "We ran out of time.",
+        "starter": "We were trying to ___."
+      },
+      {
+        "id": "step-2",
+        "text": "What did you do or say? What changed for someone else?",
+        "hint": "Start with a verb like asked, drew, checked, listened or organized.",
+        "topics": [
+          "Listened",
+          "Drew",
+          "Checked"
+        ],
+        "example": "I drew a map. We agreed.",
+        "starter": "I ___ and then ___."
+      },
+      {
+        "id": "step-3",
+        "text": "Where else could you use that move?",
+        "hint": "Try the same move in a new setting. What would someone see you do?",
+        "topics": [
+          "Class",
+          "Club",
+          "Job"
+        ],
+        "example": "At a team practice.",
+        "starter": "I could use this in ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W03",
+      "topic": "Skills in action",
+      "open": "Give a quiet student time to draw. Ask them to point out their own contribution, even if someone else got the credit.",
+      "listen": "Listen for a specific action and an effect. Keep an imagined example separate from evidence of a past experience.",
+      "ask": "What words would you use to describe what you did?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "memory-trial",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "A",
+    "components": [],
+    "elements": [
+      "AP1"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 3"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "What helps me remember?",
+    "purpose": "Pick one thing you need to remember for a class this week. Try one new way to practice for five minutes. Keep this page for a quick check tomorrow.",
+    "reading": "A · Close your notes and draw what connects the main ideas. Then check what you missed.\nB · Explain the idea out loud as if helping a friend. Then check what you missed.",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "What do you want to remember? How do you usually practice?",
+        "hint": "Choose something small, like three steps in a process.",
+        "topics": [
+          "Steps",
+          "Words",
+          "Ideas"
+        ],
+        "example": "How a seed sprouts.",
+        "starter": "I usually ___."
+      },
+      {
+        "id": "step-2",
+        "text": "Which change will you try, and when?",
+        "hint": "Keep the time and place as close to your usual routine as you can.",
+        "topics": [
+          "A",
+          "B",
+          "My own idea"
+        ],
+        "example": "After lunch tomorrow.",
+        "starter": "I will try ___ at ___."
+      },
+      {
+        "id": "step-3",
+        "text": "Tomorrow, check what you remember without looking. What would you change?",
+        "hint": "Leave this part blank today. Check your notes after you try.",
+        "topics": [
+          "Keep it",
+          "Change it",
+          "Try again"
+        ],
+        "example": "I missed the middle step.",
+        "starter": "I remembered ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W04",
+      "topic": "Study experiment",
+      "open": "Choose one real assignment. Fold the page below question two and set a time to revisit it. This takes two short conversations.",
+      "listen": "Ask what the student could recall and what got in the way. One attempt is too little to assign a learning style.",
+      "ask": "What would make this easier to try a second time?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "lab-by-bus",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "P",
+    "components": [
+      "sequence"
+    ],
+    "elements": [
+      "PO2",
+      "EE1"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 2–3"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "Can I get to the 8 a.m. lab?",
+    "purpose": "Two fictional programs start lab at 8 a.m. The first bus drops you near each building. Assume the buses run on time and you walk straight to class.",
+    "reading": "A · North lab • The bus arrives at 7:41 a.m. The walk takes 12 minutes.\nB · South lab • The bus arrives at 7:51 a.m. The walk takes 13 minutes.",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "What time would you reach each lab? Which could you reach by 8?",
+        "hint": "Draw a timeline or ask someone to help with the math.",
+        "topics": [
+          "North",
+          "South",
+          "Both",
+          "Neither"
+        ],
+        "example": "7:20 plus 5 min gives 7:25.",
+        "starter": "I would arrive at ___."
+      },
+      {
+        "id": "step-2",
+        "text": "Now imagine the bus runs ten minutes late. What would you want to know?",
+        "hint": "Try a later lab, a different route or a question about the attendance rule.",
+        "topics": [
+          "Route",
+          "Timing",
+          "Attendance"
+        ],
+        "example": "Is there a later start?",
+        "starter": "I would check ___."
+      },
+      {
+        "id": "step-3",
+        "text": "What would you check about a program that interests you?",
+        "hint": "Pick one detail that could change your decision. Who could confirm it?",
+        "topics": [
+          "Travel",
+          "Schedule",
+          "Help in class",
+          "Cost",
+          "Other"
+        ],
+        "example": "Ask the program office.",
+        "starter": "I could ask ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W05",
+      "topic": "Program fit",
+      "open": "Work the times together. North arrives at 7:53, seven minutes early. South arrives at 8:04, four minutes late. A ten-minute delay puts both past 8.",
+      "listen": "A practical constraint may explain a preference. Ask which part of the trip the student would verify. Offer a calculator.",
+      "ask": "If South had a later lab, would your choice change?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "training-money",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "P",
+    "components": [
+      "financial"
+    ],
+    "elements": [
+      "PFL2",
+      "PO2"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 2, 4"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "What’s left each month?",
+    "purpose": "Sam is comparing two made-up training offers. Each month, Sam needs $1,250 for basics. Pay is after taxes. Only use the figures here.",
+    "reading": "A · Paid training • Sam takes home $1,650 a month and pays $100 a month for tools.\nB · Evening course • Sam earns $1,900 a month at work and pays $400 a month for class.",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "How much is left each month on each route?",
+        "hint": "Subtract basics and the cost of tools or class from take-home pay. A calculator is fine.",
+        "topics": [
+          "Pay",
+          "Basics",
+          "Training"
+        ],
+        "example": "$800 less $100 leaves $700.",
+        "starter": "A leaves ___ and B leaves ___."
+      },
+      {
+        "id": "step-2",
+        "text": "A surprise repair costs $275. Which route covers it from this month’s money?",
+        "hint": "How much would Sam have left, or still need?",
+        "topics": [
+          "A",
+          "B",
+          "Both",
+          "Neither",
+          "Let’s check"
+        ],
+        "example": "I would check the shortfall.",
+        "starter": "After the repair, ___."
+      },
+      {
+        "id": "step-3",
+        "text": "What else could change Sam’s choice?",
+        "hint": "Choose one detail to check before recommending either route.",
+        "topics": [
+          "Hours",
+          "Travel",
+          "Other fees",
+          "Future pay",
+          "Other"
+        ],
+        "example": "What is a typical shift?",
+        "starter": "I would check ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W06",
+      "topic": "Money & training",
+      "open": "Use fictional numbers throughout. A leaves $300 and B leaves $250. After the repair A leaves $25 and B is $25 short.",
+      "listen": "Ask how time, support or future opportunities could change the decision. A larger balance is only one factor.",
+      "ask": "Who could help Sam check whether the listed costs cover everything?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "course-credit",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "A",
+    "components": [
+      "sequence",
+      "academic"
+    ],
+    "elements": [
+      "AP3",
+      "PO2"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 2–3"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "Will this class count?",
+    "purpose": "Lee can take BIO 101 for college credit in high school. Lee hopes it will replace a required class in a nursing program starting in 2028.",
+    "reading": "A · The program website says it accepts some college credits earned in high school.\nB · Lee’s friend says the same course counted toward a different program last year.",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "What do we know, and what question is still open?",
+        "hint": "Underline a clue. Does it tell us which requirement Lee could skip?",
+        "topics": [
+          "Credit",
+          "Requirement",
+          "Year"
+        ],
+        "example": "The year is different.",
+        "starter": "The clue tells me ___."
+      },
+      {
+        "id": "step-2",
+        "text": "Write the question Lee should ask the program before signing up.",
+        "hint": "Try including the course number, the program name and the year Lee plans to start.",
+        "topics": [
+          "Course",
+          "Program",
+          "Start date"
+        ],
+        "example": "Can I skip the first lab?",
+        "starter": "Would ___ meet ___?"
+      },
+      {
+        "id": "step-3",
+        "text": "How could Lee keep track of the answer?",
+        "hint": "Where would you look for it again next year?",
+        "topics": [
+          "Dated email",
+          "Course guide",
+          "Meeting note",
+          "Other"
+        ],
+        "example": "Save a dated copy.",
+        "starter": "I would keep ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W07",
+      "topic": "Course planning",
+      "open": "Have the student underline “some” and “different.” Neither clue establishes that this course meets this requirement.",
+      "listen": "Look for a precise question about a named course and requirement. Staff can help identify the receiving program’s contact.",
+      "ask": "What would make the course worth taking even if it only counts as an elective?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
+  },
+  {
+    "id": "check-back",
+    "version": "1",
+    "status": "published",
+    "design": "guided-short",
+    "audience": "student",
+    "grades": [
+      9,
+      10,
+      11,
+      12
+    ],
+    "minutes": 5,
+    "domain": "I",
+    "components": [
+      "career"
+    ],
+    "elements": [
+      "PA3",
+      "SA3"
+    ],
+    "sources": [
+      {
+        "id": "hs-quality-review-20261130",
+        "locator": "pp. 1–2"
+      }
+    ],
+    "adapted": "2026-12-17",
+    "reviewed": "2026-12-17",
+    "title": "What changed since we talked?",
+    "purpose": "Pull out the last page or ask your advisor to read back the last step. You can change your mind. If you’re starting fresh, pick a question you want to explore.",
+    "reading": "",
+    "questions": [
+      {
+        "id": "step-1",
+        "text": "What did you plan to try? Where did you get to?",
+        "hint": "A change of direction is worth talking about.",
+        "topics": [
+          "Tried it",
+          "Partway",
+          "Blocked",
+          "Changed plans",
+          "Starting now"
+        ],
+        "example": "I visited the workshop.",
+        "starter": "I planned to ___."
+      },
+      {
+        "id": "step-2",
+        "text": "What did you find out, or what got in the way?",
+        "hint": "One detail is enough. If you haven’t started, what would make the first step easier?",
+        "topics": [
+          "A surprise",
+          "A barrier",
+          "A change"
+        ],
+        "example": "The bus leaves too early.",
+        "starter": "I learned ___."
+      },
+      {
+        "id": "step-3",
+        "text": "Would another person’s help make a difference? What could we ask?",
+        "hint": "You can skip this question. Decide together what belongs in a message, if anything.",
+        "topics": [
+          "Ask me later",
+          "Talk in person",
+          "Draft a question",
+          "No message"
+        ],
+        "example": "Ask about another time.",
+        "starter": "It would help to ___."
+      },
+      {
+        "id": "next-move",
+        "text": "Our next move",
+        "topics": [
+          "Student",
+          "Staff",
+          "Together"
+        ],
+        "hint": "Agree on an action, who will take it and when to check back.",
+        "starter": "By ___, ___ will ___.",
+        "example": "Ask about a visit by Friday.",
+        "contextKey": "nextStep"
+      }
+    ],
+    "conversation": {
+      "code": "W08",
+      "topic": "Follow-up",
+      "open": "Bring the original page and the last agreed step. Read the words back and leave room for a correction. A blocked plan can mean an adult owes the next move.",
+      "listen": "Check what changed and who owns the next action. A request to draft a question still needs a separate review before sharing.",
+      "ask": "What should we leave off any message?"
+    },
+    "evidenceNote": "Use the student’s own explanation. A hypothetical answer alone does not verify an experience, course credit or eligibility.",
+    "alternative": "Write, sketch or talk it through. Passing is always an option."
   }
 ];
 

@@ -1391,3 +1391,21 @@ test("print documents retain school and district scope for shared IDs and audit 
   assert.equal(report.rows.length, 1);
   assert.equal(report.rows[0].at(-1), "School Staff Use Only — Do NOT Show to Students");
 });
+
+test("school worksheet API requires a valid session, same origin and school membership", async () => {
+  const { sql, call } = await setup("school_admin");
+  try {
+    const uri = "/api/school-worksheets";
+    const body = { action: "save", schoolId: "a1", title: "Workshop visit", questions: [{q:"What changed?"}] };
+    assert.equal((await call(uri, {headers: {Cookie: ""}})).status, 401);
+    assert.equal((await call(uri + "?schoolId=a2")).status, 403);
+    assert.equal((await call(uri, {method:"POST",body,headers:{Origin:"https://other.test"}})).status, 403);
+    const created = await call(uri, {method:"POST", body});
+    assert.equal(created.status, 200);
+    const saved = await created.json();
+    assert.equal(saved.versions[0].title, body.title);
+    const result = await call(uri + "?schoolId=a1");
+    assert.match(result.headers.get("cache-control"), /no-store/);
+    assert.equal((await result.json()).versions[0].id, saved.id);
+  } finally { sql.close(); }
+});

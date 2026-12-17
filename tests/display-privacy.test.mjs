@@ -4,7 +4,7 @@ import { createDisplayPrivacy, createDisplayPrivacyIdleTimer } from "../public/d
 import { fixtures } from "../public/model.mjs";
 import { aiSearchMarkup } from "../public/ai-search.mjs";
 
-test("visible details hide after ten seconds of mouse inactivity and stay hidden", (t) => {
+test("visible details hide after ten seconds of inactivity and stay hidden", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const events = new EventTarget();
   let hidden = 0;
@@ -12,7 +12,7 @@ test("visible details hide after ten seconds of mouse inactivity and stay hidden
   t.mock.timers.tick(20_000);
   assert.equal(hidden, 0, "Hidden mode must not run an idle action");
   timer.setVisible(true);
-  for (const event of ["mousemove", "mousedown", "wheel"]) {
+  for (const event of ["mousemove", "mousedown", "wheel", "pointerdown", "touchstart", "keydown"]) {
     t.mock.timers.tick(9_999);
     assert.equal(hidden, 0);
     events.dispatchEvent(new Event(event));
